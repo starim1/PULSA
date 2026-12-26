@@ -1857,7 +1857,7 @@ body.has-notch .topbar{
       </div>
       <div class="news-cat-filter" id="news-topics"></div>
       <div id="news-feed"><div class="ltxt">로딩 중...</div></div>
-      <div style="text-align:center;margin:12px 0 30px"><button class="btn btn-sm" id="news-more" onclick="NEWS_SHOWN+=20;renderAllNews()" style="display:none">더 보기</button></div>
+      <div style="text-align:center;margin:12px 0 30px"><button class="btn btn-sm" id="news-more" onclick="NEWS_SHOWN+=30;renderAllNews()" style="display:none">더 보기</button></div>
     </div>
   </div>
 
@@ -9274,7 +9274,7 @@ document.addEventListener('click',ev=>{
 
 function renderAllNews(){
   const el=$('news-feed');if(!el)return;
-  $('news-status').textContent=NEWS_AT?`${newsAgo(NEWS_AT)} 업데이트`:'';
+  $('news-status').textContent=NEWS_AT?`${NEWS_ALL.length}건 · ${newsAgo(NEWS_AT)} 업데이트`:'';
   const dg=$('news-digest');
   dg.innerHTML=NEWS_DIGEST&&NEWS_TAB==='top'?`<section class="nw-digest"><h3>지금 핵심 <span>AI 요약 · ${newsAgo(NEWS_DIGEST.at)}</span></h3><ol>${NEWS_DIGEST.lines.map(l=>{
     const ref=l.refs.map(id=>NEWS_ALL.find(n=>n.id===id)).find(Boolean);

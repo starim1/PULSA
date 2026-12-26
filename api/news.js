@@ -20,6 +20,7 @@ const FEEDS = [
   { lang: 'ko', google: true, url: gnews('연준 금리 OR 국채금리 OR 환율 when:1d') },
   { lang: 'ko', google: true, url: gnews('엔비디아 OR 반도체 OR 테슬라 OR 애플 주가 when:1d') },
   { lang: 'ko', google: true, url: gnews('코스피 OR 삼성전자 OR SK하이닉스 when:1d') },
+  { lang: 'ko', google: true, url: gnews('서학개미 OR 미국주식 OR 빅테크 실적 when:1d') },
   { lang: 'ko', google: true, url: gnews('국제유가 OR WTI OR 금값 when:1d') },
   { src: 'CNBC', lang: 'en', url: cnbc(100003114) },   // 주요
   { src: 'CNBC', lang: 'en', url: cnbc(15839069) },    // 투자
@@ -63,7 +64,7 @@ function hash(s) {   // 제목 기반 짧은 ID (번역 저장용)
 }
 
 function parseFeed(xml, feed) {
-  return (xml.match(/<item[\s>][\s\S]*?<\/item>/gi) || []).slice(0, 40).map(x => {
+  return (xml.match(/<item[\s>][\s\S]*?<\/item>/gi) || []).slice(0, 60).map(x => {
     let title = decode(tag(x, 'title')), src = feed.src;
     if (feed.google) {
       src = decode(tag(x, 'source')) || '기타';
@@ -134,7 +135,7 @@ function diversify(sorted) {
 }
 
 async function buildFeed() {
-  const cached = await cacheGet('news:feed3');
+  const cached = await cacheGet('news:feed4');
   if (cached && Date.now() - cached.at < 5 * MIN) return cached;
   const results = await Promise.allSettled(FEEDS.map(fetchFeed));
   const sources = FEEDS.map((f, i) => ({ src: f.google ? 'Google 뉴스' : f.src, n: results[i].value?.length ?? 0, err: results[i].reason?.message }));
@@ -144,9 +145,9 @@ async function buildFeed() {
     .filter(n => n.cat !== 'etc' || n.others.length)   // 한 매체만 쓴, 주제를 알 수 없는 기사는 제외
     .map(n => ({ ...n, score: +scoreOf(n).toFixed(2) }))
     .sort((a, b) => b.score - a.score);
-  const mixed = diversify(items).slice(0, 180);
+  const mixed = diversify(items).slice(0, 320);
   const feed = { at: Date.now(), items: mixed, sources };
-  await cacheSet('news:feed3', feed, 6 * 3600);
+  await cacheSet('news:feed4', feed, 6 * 3600);
   return feed;
 }
 
