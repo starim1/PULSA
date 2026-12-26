@@ -5581,11 +5581,26 @@ function watchCardHTML(w,noX){
   const vBg=v?(v.cls==='v-strong-buy'?'#0ea860':v.cls==='v-buy'?'#26d782':v.cls==='v-hold'?'#7a8499':v.cls==='v-sell'?'#ff4d6d':'#dc2949'):'#7a8499';
   const groupTag=w.group?`<span style="font-size:9px;padding:1px 5px;border-radius:4px;background:var(--bg3);color:var(--text2);font-weight:600;margin-top:4px;display:inline-block">${w.group}</span>`:'';
   const liveLbl=w.liveLabel?`<span style="font-size:8px;color:var(--text3);font-weight:500;margin-left:3px">${w.liveLabel}</span>`:'';
+  // ⭐ 추가 후 등락률 — PULSA 차별화 기능
+  let sinceAdded='';
+  if(w.addedPrice!=null&&w.price!=null){
+    const pct=((w.price-w.addedPrice)/w.addedPrice)*100;
+    const days=w.addedAt?Math.max(0,Math.round((Date.now()-w.addedAt)/(86400000))):null;
+    const daysStr=days!=null?(days===0?'오늘':days<7?`${days}일 전`:days<30?`${Math.floor(days/7)}주 전`:days<365?`${Math.floor(days/30)}달 전`:`${Math.floor(days/365)}년 전`):'';
+    const cls=pct>=0?'up':'down';
+    const emoji=pct>=10?'🚀':pct>=0?'📈':pct>=-10?'📉':'💀';
+    sinceAdded=`<div style="font-size:9.5px;color:var(--text3);margin-top:3px;display:flex;align-items:center;gap:3px;line-height:1.3">
+      <span>${emoji} 추가 후</span>
+      <span class="${cls}" style="font-weight:700">${pct>=0?'+':''}${pct.toFixed(2)}%</span>
+      ${daysStr?`<span style="color:var(--text3);opacity:0.7">· ${daysStr}</span>`:''}
+    </div>`;
+  }
   return`<div class="watch-card" onclick="clickWatch('${w.tk}')">
     ${noX?'':`<button class="wt-x" onclick="event.stopPropagation();removeWatch('${w.tk}')">${ic('x',12)}</button>`}
     <div class="wt-tk">${w.tk}</div>
     <div class="wt-pr">${w.price?fu(w.price):'—'}${liveLbl}</div>
     <div class="wt-ch ${w.change>=0?'up':'down'}">${w.change!=null?fp(w.change):''}</div>
+    ${sinceAdded}
     ${v?`<span class="wt-verdict" style="background:${vBg};color:#fff">${v.text}</span>`:''}
     ${groupTag}
   </div>`;
