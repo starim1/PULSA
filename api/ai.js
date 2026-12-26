@@ -138,6 +138,7 @@ async function callClaude({ model, systemContext, userPrompt, mode, isShort, use
 
     if (!r.ok) {
       const errText = await r.text();
+      console.error('[ai.js Claude fail]', r.status, errText.substring(0, 300));
       return {
         ok: false,
         error: { status: r.status, body: errText.substring(0, 300) },
