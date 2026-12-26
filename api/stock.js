@@ -34,14 +34,16 @@ export default async function handler(req, res) {
   if (!chartData) return res.status(502).json({ error: 'fetch failed' });
 
   const meta = chartData.chart.result[0].meta;
-  // 시간외/프리마켓이 chart meta에 있으면 그대로. 없으면 v7/quote 또는 v10 quoteSummary로 보강.
-  const hasLiveExtras = meta.marketState && (meta.postMarketPrice != null || meta.preMarketPrice != null);
+  // 시간외 보강은 1d/5d 짧은 range에서만 시도 (장기 차트는 등락만 알아도 충분)
+  // 그리고 chart에 이미 marketState나 시간외가 있으면 스킵 (rate limit 보호)
+  const shouldEnrich = (range === '1d' || range === '5d') &&
+    (!meta.marketState || (meta.postMarketPrice == null && meta.preMarketPrice == null));
 
-  // 2) v7/quote 폴백 (first attempt — most accurate when it works)
-  if (!hasLiveExtras) {
+  if (shouldEnrich) {
+    // v7/quote 단일 시도 (rate limit 보호를 위해 v10 제거)
     try {
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 2500);
+      const timeoutId = setTimeout(() => controller.abort(), 1500);  // 짧게
       try {
         const r = await fetch(
           `https://query1.finance.yahoo.com/v7/finance/quote?symbols=${sym}`,
@@ -59,41 +61,6 @@ export default async function handler(req, res) {
             if (q.postMarketPrice != null) meta.postMarketPrice = q.postMarketPrice;
             if (q.postMarketChange != null) meta.postMarketChange = q.postMarketChange;
             if (q.postMarketChangePercent != null) meta.postMarketChangePercent = q.postMarketChangePercent;
-          }
-        }
-      } catch (e) { clearTimeout(timeoutId); }
-    } catch (e) { /* 무시 */ }
-  }
-
-  // 3) v10 quoteSummary price module 2차 폴백 — v7가 자주 막힘(2024년 이후)
-  const stillMissing = !meta.marketState || (meta.postMarketPrice == null && meta.preMarketPrice == null);
-  if (stillMissing) {
-    try {
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 2500);
-      try {
-        const url = `https://query1.finance.yahoo.com/v10/finance/quoteSummary/${sym}?modules=price`;
-        const r = await fetch(url, { headers, signal: controller.signal });
-        clearTimeout(timeoutId);
-        if (r.ok) {
-          const data = await r.json();
-          const price = data?.quoteSummary?.result?.[0]?.price;
-          if (price) {
-            if (price.marketState) meta.marketState = price.marketState;
-            // v10 wraps numbers as {raw, fmt}
-            const rawOf = (f) => (f && typeof f === 'object' && 'raw' in f) ? f.raw : (typeof f === 'number' ? f : null);
-            const pmp = rawOf(price.preMarketPrice);
-            const pmc = rawOf(price.preMarketChange);
-            const pmcp = rawOf(price.preMarketChangePercent);
-            const psp = rawOf(price.postMarketPrice);
-            const psc = rawOf(price.postMarketChange);
-            const pscp = rawOf(price.postMarketChangePercent);
-            if (pmp != null) meta.preMarketPrice = pmp;
-            if (pmc != null) meta.preMarketChange = pmc;
-            if (pmcp != null) meta.preMarketChangePercent = pmcp;
-            if (psp != null) meta.postMarketPrice = psp;
-            if (psc != null) meta.postMarketChange = psc;
-            if (pscp != null) meta.postMarketChangePercent = pscp;
           }
         }
       } catch (e) { clearTimeout(timeoutId); }
