@@ -1,10 +1,25 @@
 {
   "rewrites": [
-    { "source": "/api/:path*", "destination": "/api/:path*" },
-    { "source": "/manifest.json", "destination": "/public/manifest.json" },
-    { "source": "/sw.js", "destination": "/public/sw.js" },
-    { "source": "/icon.svg", "destination": "/public/icon.svg" },
-    { "source": "/(.*)", "destination": "/public/index.html" }
+    {
+      "source": "/api/:path*",
+      "destination": "/api/:path*"
+    },
+    {
+      "source": "/manifest.json",
+      "destination": "/public/manifest.json"
+    },
+    {
+      "source": "/sw.js",
+      "destination": "/public/sw.js"
+    },
+    {
+      "source": "/icon.svg",
+      "destination": "/public/icon.svg"
+    },
+    {
+      "source": "/(.*)",
+      "destination": "/public/index.html"
+    }
   ],
   "functions": {
     "api/ai.js": {
@@ -13,14 +28,19 @@
     "api/etf.js": {
       "maxDuration": 30
     },
-    "api/cron-warmup.js": {
-      "maxDuration": 60
+    "api/push-check.js": {
+      "maxDuration": 60,
+      "experimentalTriggers": [
+        {
+          "type": "schedule/v1beta"
+        }
+      ]
     }
   },
-  "crons": [
-    {
-      "path": "/api/cron-warmup",
-      "schedule": "0 22 * * *"
+  "schedules": {
+    "push-check": {
+      "schedule": "*/15 * * * *",
+      "function": "api/push-check"
     }
-  ]
+  }
 }

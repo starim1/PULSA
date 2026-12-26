@@ -1261,6 +1261,7 @@ body.has-notch .topbar{
           <button class="btn btn-sm" onclick="clearOldAlerts()">오래된 알림 삭제</button>
           <button class="btn btn-sm" onclick="clearAlertInbox()">전체 삭제</button>
         </div>
+        <div data-push-card style="margin-bottom:12px"></div>
         <div id="inbox-modal-list"></div>
       </div>
     </div>
@@ -1632,21 +1633,8 @@ body.has-notch .topbar{
             </div>
             <div id="alert-inbox" style="margin-bottom:18px"><div class="ltxt">받은 알림 없음</div></div>
 
-            <!-- 자동 알림 설정 -->
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;padding-top:14px;border-top:1px solid var(--border)">
-              <span style="font-size:13px;font-weight:600">자동 알림</span>
-              <button class="btn btn-sm btn-icon" data-icon="bell" data-icon-size="13" onclick="reqPerm()"><span class="ico"></span>알림 허용</button>
-            </div>
-            <div class="card" style="margin-bottom:14px;font-size:11.5px;color:var(--text2);line-height:1.7">
-              <label style="display:flex;align-items:center;gap:8px;cursor:pointer;margin-bottom:6px">
-                <input type="checkbox" id="auto-alert-5pct" onchange="saveAutoAlerts()">
-                <span>관심종목이 하루 ±5% 변동 시 알림</span>
-              </label>
-              <label style="display:flex;align-items:center;gap:8px;cursor:pointer">
-                <input type="checkbox" id="auto-alert-earnings" onchange="saveAutoAlerts()">
-                <span>관심·보유 종목 실적 발표 후 AI 요약 알림</span>
-              </label>
-            </div>
+            <!-- 휴대폰 알림 -->
+            <div data-push-card style="margin-bottom:14px"></div>
 
             <!-- 가격 알림 -->
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;padding-top:14px;border-top:1px solid var(--border)">
@@ -1660,7 +1648,7 @@ body.has-notch .topbar{
               <div class="ig"><label>값 ($)</label><input type="number" id="al-val" placeholder="150" step="0.01"></div>
               <button class="btn btn-p" onclick="addAlert()">알림 추가</button>
             </div>
-            <p class="sl" style="margin-top:10px">60초마다 자동 체크</p>
+            <p class="sl" style="margin-top:10px">앱이 열려 있으면 1분마다, 닫혀 있으면 약 15~30분마다 확인합니다</p>
           </div>
 
         </div>
@@ -2041,11 +2029,11 @@ const fkrw=usd=>'≈ ₩'+Math.round(usd*USD_KRW).toLocaleString();
 function toast(msg,ms=4000){const e=$('notif');e.textContent=msg;e.style.display='block';setTimeout(()=>e.style.display='none',ms);}
 
 // Storage
-function savePF(){try{localStorage.setItem('pf7',JSON.stringify(portfolio));}catch(e){}}
+function savePF(){try{localStorage.setItem('pf7',JSON.stringify(portfolio));}catch(e){}pushSyncSoon();}
 function loadPF(){try{const s=localStorage.getItem('pf7');if(s)portfolio=JSON.parse(s);}catch(e){}}
-function saveAl(){try{localStorage.setItem('al7',JSON.stringify(alerts));}catch(e){}}
+function saveAl(){try{localStorage.setItem('al7',JSON.stringify(alerts));}catch(e){}pushSyncSoon();}
 function loadAl(){try{const s=localStorage.getItem('al7');if(s)alerts=JSON.parse(s);}catch(e){}}
-function saveWatchlist(){try{localStorage.setItem('wl3',JSON.stringify(watchlist));}catch(e){}}
+function saveWatchlist(){try{localStorage.setItem('wl3',JSON.stringify(watchlist));}catch(e){}pushSyncSoon();}
 function loadWatchlist(){try{const s=localStorage.getItem('wl3');if(s)watchlist=JSON.parse(s);}catch(e){}}
 function saveSupportLines(){try{localStorage.setItem('sl3_'+(D?.tk||''),JSON.stringify(SUPPORT_LINES));}catch(e){}}
 function loadSupportLines(tk){try{const s=localStorage.getItem('sl3_'+tk);SUPPORT_LINES=s?JSON.parse(s):[];}catch(e){SUPPORT_LINES=[];}}
@@ -2461,7 +2449,7 @@ async function shareAnalysis(){
   }
 }
 
-function saveEventAlerts(){try{localStorage.setItem('ea1',JSON.stringify(EVENT_ALERTS));}catch(e){}}
+function saveEventAlerts(){try{localStorage.setItem('ea1',JSON.stringify(EVENT_ALERTS));}catch(e){}pushSyncSoon();}
 function loadEventAlerts(){try{const s=localStorage.getItem('ea1');if(s)EVENT_ALERTS=JSON.parse(s);}catch(e){}}
 
 // ── Navigation ────────────────────────────────────────
@@ -8563,7 +8551,7 @@ const renderPF=renderAssets;
 const refreshPF=refreshAssets;
 
 // ── Alerts ────────────────────────────────────────────
-function reqPerm(){if('Notification'in window)Notification.requestPermission().then(p=>toast(p==='granted'?'✅ 알림 허용됨':'❌ 거부됨'));}
+function reqPerm(){pushEnable();}
 function addAlert(){
   const tk=$('al-tk').value.trim().toUpperCase(),type=$('al-type').value,val=parseFloat($('al-val').value);
   if(!tk||!val){toast('모든 항목 입력');return;}
@@ -8877,18 +8865,12 @@ function toggleTheme(){
 function applyStoredTheme(){loadSettings();loadAssetCurrency();loadUSStockCurrency();}
 
 // ── 자동 알림 (5% 변동 + 실적) ───────────────────────
-function saveAutoAlerts(){
-  AUTO_ALERTS.pct5=$('auto-alert-5pct').checked;
-  AUTO_ALERTS.earnings=$('auto-alert-earnings').checked;
-  try{localStorage.setItem('auto_alerts',JSON.stringify(AUTO_ALERTS));}catch(e){}
-  toast('자동 알림 설정 저장됨');
-}
 function applyAutoAlertsUI(){
   if($('auto-alert-5pct'))$('auto-alert-5pct').checked=AUTO_ALERTS.pct5;
   if($('auto-alert-earnings'))$('auto-alert-earnings').checked=AUTO_ALERTS.earnings;
 }
 async function checkAutoAlerts(){
-  if(!AUTO_ALERTS.pct5)return;
+  if(!AUTO_ALERTS.pct5||PUSH.on)return;  // 푸시가 켜져 있으면 서버가 확인한다
   const today=localDateStr(new Date());
   const tickers=[...new Set([...watchlist.map(w=>w.tk),...portfolio.map(p=>p.tk)])];
   for(const tk of tickers){
@@ -9368,8 +9350,102 @@ function renderBreaking(){
   document.querySelectorAll('[data-breaking]').forEach(el=>{el.innerHTML=html;});
 }
 // 휴대폰 브라우저는 서비스 워커를 통해서만 알림을 띄울 수 있다
-if('serviceWorker'in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});
+const SW_READY='serviceWorker'in navigator?navigator.serviceWorker.register('/sw.js').then(()=>navigator.serviceWorker.ready).catch(()=>null):Promise.resolve(null);
+
+// ── 휴대폰 푸시 알림 ──
+const PUSH={on:false,busy:false,sub:null,last:'',msg:''};
+const PUSH_KINDS={breaking:'시장 속보',price:'설정한 가격 도달',move:'보유·관심 종목 5% 이상 변동',events:'캘린더에서 종을 켠 일정',earnings:'보유·관심 종목 실적 결과',morning:'아침 미국 증시 요약 (06:30 이후)'};
+let PUSH_PREFS={};try{PUSH_PREFS=JSON.parse(localStorage.getItem('push_prefs')||'{}');}catch(e){}
+const pushSupported=()=>'serviceWorker'in navigator&&'PushManager'in window&&'Notification'in window;
+const isIOS=/iPhone|iPad|iPod/.test(navigator.userAgent);
+function pushConfig(){
+  return{
+    prefs:Object.fromEntries(Object.keys(PUSH_KINDS).map(k=>[k,PUSH_PREFS[k]!==false])),
+    tickers:[...new Set([...portfolio,...watchlist].map(x=>x.tk))],   // 종목 코드만 보내고 수량·금액은 보내지 않는다
+    alerts:alerts.filter(a=>!a.triggered).map(({id,tk,type,val})=>({id,tk,type,val})),
+    events:EVENT_ALERTS,
+  };
+}
+async function pushCall(action,extra={}){
+  const r=await fetch('/api/push',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,sub:PUSH.sub.toJSON(),...extra})});
+  const d=await r.json().catch(()=>({}));
+  if(!r.ok)throw Object.assign(new Error(d.error||`오류 ${r.status}`),{status:r.status});
+  return d;
+}
+async function pushSync(force=false){
+  if(!PUSH.sub)return;
+  const config=pushConfig(),key=JSON.stringify(config);
+  if(!force&&key===PUSH.last)return;
+  await pushCall('subscribe',{config});PUSH.last=key;
+}
+let PUSH_TIMER=null;
+function pushSyncSoon(){
+  try{if(!PUSH.on)return;}catch(e){return;}  // 초기화 전에 불릴 수 있음
+  clearTimeout(PUSH_TIMER);PUSH_TIMER=setTimeout(()=>pushSync().catch(()=>{}),4000);
+}
+async function pushEnable(){
+  if(PUSH.busy)return;
+  if(!pushSupported()){
+    PUSH.msg=isIOS?'홈 화면에 추가한 PULSA 앱에서 열어야 합니다 (iOS 16.4 이상).':'이 브라우저는 푸시 알림을 지원하지 않습니다.';
+    renderPushCard();toast(PUSH.msg,5000);return;
+  }
+  // iOS는 버튼을 누른 직후에만 권한 창을 띄울 수 있어 가장 먼저 요청한다
+  const perm=await Notification.requestPermission();
+  if(perm!=='granted'){
+    PUSH.msg=isIOS?'알림이 꺼져 있습니다. 아이폰 설정 → 알림 → PULSA에서 허용해 주세요.':'알림이 차단돼 있습니다. 브라우저의 사이트 설정에서 허용해 주세요.';
+    renderPushCard();return;
+  }
+  PUSH.busy=true;PUSH.msg='연결하는 중…';renderPushCard();
+  try{
+    const reg=await SW_READY;if(!reg)throw new Error('알림 기능을 준비하지 못했습니다');
+    const r=await fetch('/api/push');if(!r.ok)throw new Error('알림 서버에 연결하지 못했습니다');
+    const {publicKey}=await r.json();
+    const raw=atob(publicKey.replace(/-/g,'+').replace(/_/g,'/')),key=Uint8Array.from(raw,c=>c.charCodeAt(0));
+    PUSH.sub=await reg.pushManager.getSubscription()||await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:key});
+    await pushSync(true);
+    PUSH.on=true;PUSH.msg='';
+    try{localStorage.setItem('push_on','1');}catch(e){}
+    await pushTest();
+  }catch(e){PUSH.msg='켜지 못했습니다: '+e.message;}
+  PUSH.busy=false;renderPushCard();
+}
+async function pushTest(){
+  try{await pushCall('test');toast('테스트 알림을 보냈습니다');}
+  catch(e){toast('테스트 알림 실패: '+e.message,5000);}
+}
+async function pushDisable(){
+  if(PUSH.busy)return;PUSH.busy=true;
+  try{await pushCall('unsubscribe').catch(e=>{if(e.status!==404)throw e;});await PUSH.sub.unsubscribe();PUSH.on=false;PUSH.sub=null;PUSH.last='';localStorage.removeItem('push_on');PUSH.msg='';}
+  catch(e){toast('끄지 못했습니다. 잠시 후 다시 시도해 주세요.');}
+  PUSH.busy=false;renderPushCard();
+}
+function setPushPref(k,on){
+  PUSH_PREFS[k]=on;try{localStorage.setItem('push_prefs',JSON.stringify(PUSH_PREFS));}catch(e){}
+  pushSyncSoon();
+}
+function renderPushCard(){
+  const kinds=Object.entries(PUSH_KINDS).map(([k,l])=>`<label style="display:flex;align-items:center;gap:10px;min-height:34px;cursor:pointer"><input type="checkbox" ${PUSH_PREFS[k]!==false?'checked':''} onchange="setPushPref('${k}',this.checked)"><span>${l}</span></label>`).join('');
+  const html=`<div class="card" style="font-size:13px;line-height:1.5">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+      <strong>휴대폰 알림 ${PUSH.on?'<span class="up">켜짐</span>':'<span style="color:var(--text2)">꺼짐</span>'}</strong>
+      <span style="display:flex;gap:6px">${PUSH.on?'<button class="btn btn-sm" onclick="pushTest()">테스트</button><button class="btn btn-sm" onclick="pushDisable()">끄기</button>':`<button class="btn btn-p btn-sm" onclick="pushEnable()" ${PUSH.busy?'disabled':''}>알림 켜기</button>`}</span>
+    </div>
+    ${PUSH.msg?`<p style="margin-top:8px;color:var(--text)">${calEsc(PUSH.msg)}</p>`:''}
+    ${PUSH.on?`<div style="margin-top:8px">${kinds}</div><p style="margin-top:6px;font-size:11.5px;color:var(--text2)">앱을 닫아도 약 15~30분 간격으로 확인해 보냅니다. 밤에는 아이폰의 수면 집중 모드로 소리를 끌 수 있습니다.</p>`:PUSH.msg?'':'<p style="margin-top:8px;color:var(--text2)">켜면 앱을 닫아도 속보와 가격 알림이 옵니다.</p>'}
+  </div>`;
+  document.querySelectorAll('[data-push-card]').forEach(el=>{el.innerHTML=html;});
+}
+async function pushInit(){
+  renderPushCard();
+  if(!pushSupported()||Notification.permission!=='granted'||!localStorage.getItem('push_on'))return;
+  const reg=await SW_READY;PUSH.sub=await reg?.pushManager.getSubscription();
+  if(!PUSH.sub){PUSH.msg='연결이 끊겼습니다. 알림 켜기를 다시 눌러주세요.';localStorage.removeItem('push_on');renderPushCard();return;}
+  PUSH.on=true;renderPushCard();
+  pushSync(true).catch(()=>{});  // 앱을 열 때마다 최신 종목·조건으로 맞춘다
+}
+setTimeout(()=>pushInit().catch(()=>{}),1500);
 async function notifyUser(title,body,url){
+  if(PUSH.on)return;  // 서버가 같은 소식을 푸시로 보내므로 두 번 울리지 않게 한다
   if(!('Notification'in window)||Notification.permission!=='granted')return;
   try{
     const reg=await navigator.serviceWorker?.getRegistration();
@@ -10999,7 +11075,7 @@ function calRow(e){
       ${url?`<a class="n" href="${calEsc(url)}" target="_blank" rel="noopener">${calEsc(e.title)}</a>`:`<span class="n">${calEsc(e.title)}</span>`}
       <div class="m"><span class="cal-tag">${EVT_CAT_LABELS[cat]}</span>${(e.imp||1)>=3?'<span class="cal-tag key">핵심</span>':''}${e.est?'<span class="cal-tag est">예상일</span>':''}${calEsc(meta)}</div>${res}
     </div>
-    ${canAlert?`<button class="event-bell ${on?'on':''}" aria-pressed="${on}" aria-label="30분 전 알림" title="30분 전 알림 (앱이 열려 있을 때)" data-calbell="${calEsc(id)}">${ic('bell',16)}</button>`:''}
+    ${canAlert?`<button class="event-bell ${on?'on':''}" aria-pressed="${on}" aria-label="30분 전 알림" title="시작 전 알림" data-calbell="${calEsc(id)}">${ic('bell',16)}</button>`:''}
   </div>`;
 }
 
@@ -11182,7 +11258,7 @@ function toggleEventAlert(eventId){
   if(isAlertOn(eventId))EVENT_ALERTS=EVENT_ALERTS.filter(id=>id!==eventId);
   else EVENT_ALERTS.push(eventId);
   saveEventAlerts();
-  if(isAlertOn(eventId)&&'Notification'in window&&Notification.permission==='default')Notification.requestPermission();
+  if(isAlertOn(eventId)&&!PUSH.on)toast('앱을 닫아도 받으려면 오른쪽 위 종 → 휴대폰 알림을 켜주세요',5000);
   if(CAL_VIEW==='month')showDayDetail(CAL_SEL_DATE);else renderCalendar();
 }
 

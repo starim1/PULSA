@@ -49,14 +49,15 @@ async function batchQuotes(symbols, res) {
 
   const saved = Object.fromEntries(await Promise.all(list.map(async s => [s, await cacheGet('q:' + s)])));
   const got = {};
-  const put = (s, p, pc, src, t = Date.now()) => { if (p > 0) got[s] = { p, pc: pc > 0 ? pc : null, t, src }; };
+  // t: 조회 시각, mt: 실제 마지막 체결 시각(아는 경우만)
+  const put = (s, p, pc, src, t = Date.now(), mt = null) => { if (p > 0) got[s] = { p, pc: pc > 0 ? pc : null, t, src, ...(mt ? { mt } : {}) }; };
   const need = test => list.filter(s => !got[s] && !(saved[s] && Date.now() - saved[s].t < 50000) && test(s));
 
   // 1) Yahoo보다 안정적인 전용 공급원
   await Promise.all([
     ...need(isUS).map(async s => {
       const m = (await buildFromFinnhub(s))?.chart.result[0].meta;
-      if (m) put(s, m.regularMarketPrice, m.previousClose, 'finnhub');
+      if (m) put(s, m.regularMarketPrice, m.previousClose, 'finnhub', undefined, m.regularMarketTime * 1000);
     }),
     ...need(isCrypto).map(async s => {
       const { data } = await getJson(`https://api.exchange.coinbase.com/products/${s}/stats`, HEADERS);
@@ -71,14 +72,14 @@ async function batchQuotes(symbols, res) {
     const r = await getJson(`https://query1.finance.yahoo.com/v8/finance/spark?symbols=${rest.map(encodeURIComponent).join(',')}&range=1d&interval=5m`, HEADERS);
     yahooStatus = r.status;
     for (const [s, x] of Object.entries(r.data || {})) {
-      if (list.includes(s) && x) put(s, (x.close || []).filter(v => v != null).pop(), x.previousClose ?? x.chartPreviousClose, 'yahoo');
+      if (list.includes(s) && x) put(s, (x.close || []).filter(v => v != null).pop(), x.previousClose ?? x.chartPreviousClose, 'yahoo', undefined, ((x.timestamp || []).at(-1) || 0) * 1000);
     }
     if (r.status === 429) coolUntil = Date.now() + MIN;
     rest = need(() => true);
     await Promise.all(rest.slice(0, 8).map(async s => {
       const { data } = await getJson(`https://query2.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(s)}?range=1d&interval=5m`, HEADERS);
       const m = data?.chart?.result?.[0]?.meta;
-      if (m) put(s, m.regularMarketPrice, m.previousClose ?? m.chartPreviousClose, 'yahoo');
+      if (m) put(s, m.regularMarketPrice, m.previousClose ?? m.chartPreviousClose, 'yahoo', undefined, (m.regularMarketTime || 0) * 1000);
     }));
   }
 
@@ -227,7 +228,7 @@ async function buildFromFinnhub(symbol) {
   const { data: q } = await getJson(`https://finnhub.io/api/v1/quote?symbol=${encodeURIComponent(symbol.replace('-', '.'))}&token=${process.env.FINNHUB_API_KEY}`);
   if (!q?.c) return null;
   return { chart: { result: [{
-    meta: { symbol, regularMarketPrice: q.c, chartPreviousClose: q.pc, previousClose: q.pc, _source: 'finnhub-quote-fallback' },
+    meta: { symbol, regularMarketPrice: q.c, chartPreviousClose: q.pc, previousClose: q.pc, regularMarketTime: q.t || 0, _source: 'finnhub-quote-fallback' },
     indicators: { quote: [{ open: [q.o], high: [q.h], low: [q.l], close: [q.c], volume: [0] }] },
     timestamp: [Math.floor(Date.now() / 1000)],
   }] } };
