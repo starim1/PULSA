@@ -1,36 +1,28 @@
-// Yahoo chart primary, with Twelve Data + Finnhub fallbacks
-// TD is quote-only in fallback (time_series eats quota fast)
-// Finnhub = final backup for US stocks (free tier: 60/min)
+// 시세 API
+//   ?symbols=A,B,C        현재가 묶음 조회 (Yahoo 호출 1번) → { quotes, missing }
+//   ?symbol=A&range=1y    차트 (Yahoo → Finnhub → Twelve Data)
+// 응답은 CDN에 캐시한다. 캐시 없이 종목마다 호출하면 Yahoo가 429로 막는다.
+const HEADERS = {
+  'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/121.0.0.0 Safari/537.36',
+  'Accept': 'application/json',
+};
+const MAX_BATCH = 20;
+const lastGood = new Map();   // 같은 인스턴스 안에서 재사용하는 마지막 정상 시세
+let coolUntil = 0;            // 429를 받으면 이 시각까지 묶음 조회로 Yahoo를 부르지 않는다
+
 export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
-  const { symbol, range = '1y', interval = '1d' } = req.query;
+  const { symbol, symbols, range = '1y', interval = '1d' } = req.query;
+  if (symbols) return batchQuotes(symbols, res);
   if (!symbol) return res.status(400).json({ error: 'symbol required' });
 
   const sym = encodeURIComponent(symbol);
-
-  const UAS = [
-    'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/121.0.0.0 Safari/537.36',
-    'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36',
-    'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-    'Mozilla/5.0 (iPhone; CPU iPhone OS 17_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1',
-  ];
-  const headers = {
-    'User-Agent': UAS[Math.floor(Math.random() * UAS.length)],
-    'Accept': 'application/json',
-    'Accept-Language': 'en-US,en;q=0.9',
-    'Referer': 'https://finance.yahoo.com',
-  };
-
-  // 1) Yahoo Chart
-  const chartUrls = [
-    `https://query1.finance.yahoo.com/v8/finance/chart/${sym}?interval=${interval}&range=${range}`,
-    `https://query2.finance.yahoo.com/v8/finance/chart/${sym}?interval=${interval}&range=${range}`,
-  ];
+  const short = range === '1d' || range === '5d';
   let chartData = null;
   let lastYahooStatus = 0;
-  for (const url of chartUrls) {
+  for (const host of ['query1', 'query2']) {
     try {
-      const r = await fetch(url, { headers });
+      const r = await fetch(`https://${host}.finance.yahoo.com/v8/finance/chart/${sym}?interval=${interval}&range=${range}`, { headers: HEADERS });
       lastYahooStatus = r.status;
       if (!r.ok) continue;
       const data = await r.json();
@@ -38,64 +30,85 @@ export default async function handler(req, res) {
     } catch (e) { continue; }
   }
 
-  // 2) Yahoo failed — try quote-only fallbacks (saves API credits)
-  //    These build a minimal chart response with just price + previous close
-  //    Charts (candles) will be empty — client gracefully handles missing data
+  // 짧은 기간만 가격 전용 대체 데이터 사용 (긴 차트는 캔들이 필요하므로 정직하게 실패)
+  if (!chartData && short) {
+    chartData = await buildFromFinnhub(symbol);
+    if (!chartData && process.env.TWELVE_DATA_KEY) chartData = await buildFromTwelveQuote(symbol);
+  }
   if (!chartData) {
-    // Only build price-only response for short ranges (where candles don't matter much)
-    // For long range (1y, etc.) the client needs candles → honestly return error
-    if (range === '1d' || range === '5d') {
-      // Try Finnhub first (60/min, generous)
-      chartData = await buildFromFinnhub(symbol);
-      if (!chartData && process.env.TWELVE_DATA_KEY) {
-        chartData = await buildFromTwelveQuote(symbol);  // quote only, 1 credit
-      }
+    res.setHeader('Cache-Control', 'no-store');
+    return res.status(502).json({ error: 'fetch failed', yahooStatus: lastYahooStatus });
+  }
+  // 만료 뒤에도 옛 응답을 먼저 주고 뒤에서 갱신하므로, Yahoo가 잠시 막혀도 화면이 비지 않는다
+  res.setHeader('Cache-Control', short
+    ? 's-maxage=60, stale-while-revalidate=600'
+    : 's-maxage=900, stale-while-revalidate=86400');
+  return res.json(chartData);
+}
+
+async function batchQuotes(symbols, res) {
+  const list = [...new Set(String(symbols).split(',').map(s => s.trim()).filter(s => /^[\w.^=\-]{1,20}$/.test(s)))].slice(0, MAX_BATCH);
+  if (!list.length) return res.status(400).json({ error: 'symbols required' });
+
+  const quotes = {};
+  let yahooStatus = null;
+  if (Date.now() >= coolUntil) {
+    const r = await sparkQuotes(list);
+    yahooStatus = r.status;
+    Object.assign(quotes, r.quotes);
+    if (r.status === 429) coolUntil = Date.now() + 60000;
+  }
+  // 빠진 미국 종목은 Finnhub로 보충 (지수·선물·환율·한국 종목은 무료 플랜 미지원)
+  await Promise.all(list.filter(s => !quotes[s] && /^[A-Z]{1,5}$/.test(s)).map(async s => {
+    const m = (await buildFromFinnhub(s))?.chart.result[0].meta;
+    if (m) quotes[s] = { p: m.regularMarketPrice, pc: m.previousClose, t: Date.now(), src: 'finnhub' };
+  }));
+  for (const s in quotes) lastGood.set(s, quotes[s]);
+  // 그래도 없으면 마지막 정상값. t(조회 시각)가 그대로라 화면에서 '이전 값'으로 구분된다
+  for (const s of list) if (!quotes[s] && lastGood.has(s)) quotes[s] = lastGood.get(s);
+
+  const missing = list.filter(s => !quotes[s]);
+  const fresh = list.every(s => quotes[s] && Date.now() - quotes[s].t < 60000);
+  res.setHeader('Cache-Control', fresh ? 's-maxage=60, stale-while-revalidate=300' : 's-maxage=20');
+  return res.json({ quotes, missing, yahooStatus });
+}
+
+// Yahoo spark: 여러 종목을 요청 1번으로 조회
+async function sparkQuotes(list) {
+  const q = `symbols=${list.map(encodeURIComponent).join(',')}&range=1d&interval=5m`;
+  let status = 0;
+  for (const url of [
+    `https://query1.finance.yahoo.com/v8/finance/spark?${q}`,
+    `https://query2.finance.yahoo.com/v7/finance/spark?${q}`,
+  ]) {
+    try {
+      const r = await fetch(url, { headers: HEADERS, signal: AbortSignal.timeout(6000) });
+      status = r.status;
+      if (!r.ok) continue;
+      const quotes = parseSpark(await r.json());
+      if (Object.keys(quotes).length) return { status, quotes };
+    } catch (e) { continue; }
+  }
+  return { status, quotes: {} };
+}
+
+// v7: { spark: { result: [{ symbol, response: [{ meta, indicators }] }] } }
+// v8: { AAPL: { close: [], chartPreviousClose, previousClose } }
+function parseSpark(data) {
+  const out = {};
+  const last = arr => (arr || []).filter(v => v != null).pop();
+  const add = (s, p, pc) => { if (p > 0) out[s] = { p, pc: pc > 0 ? pc : null, t: Date.now(), src: 'yahoo' }; };
+  if (data?.spark?.result) {
+    for (const r of data.spark.result) {
+      const x = r.response?.[0];
+      if (x) add(r.symbol, x.meta?.regularMarketPrice ?? last(x.indicators?.quote?.[0]?.close), x.meta?.previousClose ?? x.meta?.chartPreviousClose);
+    }
+  } else {
+    for (const [s, x] of Object.entries(data || {})) {
+      if (x && typeof x === 'object') add(s, last(x.close), x.previousClose ?? x.chartPreviousClose);
     }
   }
-
-  if (!chartData) {
-    return res.status(502).json({
-      error: 'fetch failed',
-      yahooStatus: lastYahooStatus,
-      hint: lastYahooStatus === 502
-        ? 'Yahoo rate-limited this Vercel IP. For historical charts, retry in a few minutes.'
-        : undefined,
-    });
-  }
-
-  const meta = chartData.chart.result[0].meta;
-  const shouldEnrich = (range === '1d' || range === '5d') &&
-    !meta._source &&
-    (!meta.marketState || (meta.postMarketPrice == null && meta.preMarketPrice == null));
-
-  if (shouldEnrich) {
-    try {
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 1500);
-      try {
-        const r = await fetch(
-          `https://query1.finance.yahoo.com/v7/finance/quote?symbols=${sym}`,
-          { headers, signal: controller.signal }
-        );
-        clearTimeout(timeoutId);
-        if (r.ok) {
-          const data = await r.json();
-          const q = data?.quoteResponse?.result?.[0];
-          if (q) {
-            if (q.marketState) meta.marketState = q.marketState;
-            if (q.preMarketPrice != null) meta.preMarketPrice = q.preMarketPrice;
-            if (q.preMarketChange != null) meta.preMarketChange = q.preMarketChange;
-            if (q.preMarketChangePercent != null) meta.preMarketChangePercent = q.preMarketChangePercent;
-            if (q.postMarketPrice != null) meta.postMarketPrice = q.postMarketPrice;
-            if (q.postMarketChange != null) meta.postMarketChange = q.postMarketChange;
-            if (q.postMarketChangePercent != null) meta.postMarketChangePercent = q.postMarketChangePercent;
-          }
-        }
-      } catch (e) { clearTimeout(timeoutId); }
-    } catch (e) { /* ignore */ }
-  }
-
-  return res.json(chartData);
+  return out;
 }
 
 // Finnhub /quote fallback (US stocks, free 60/min)
