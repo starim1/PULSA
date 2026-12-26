@@ -1,3 +1,35 @@
+// Finnhub 실적 캘린더는 응답당 1,500건에서 잘리고 먼 날짜부터 채워진다.
+// 한 번에 90일을 요청하면 최근 실적이 통째로 빠지므로 구간을 나눠 받아 합친다.
+async function earningsCalendar(res) {
+  const DAY = 86400000;
+  const day = n => new Date(Date.now() + n * DAY).toISOString().slice(0, 10);
+  const windows = [];
+  for (let d = -28; d < 21; d += 4) windows.push([d, d + 3]);   // 최근·임박: 촘촘하게
+  for (let d = 24; d < 90; d += 14) windows.push([d, d + 13]);  // 먼 미래: 넓게 (Alpha Vantage가 보강)
+
+  const results = await Promise.allSettled(windows.map(async ([a, b]) => {
+    const r = await fetch(`https://finnhub.io/api/v1/calendar/earnings?from=${day(a)}&to=${day(b)}&token=${process.env.FINNHUB_API_KEY}`);
+    if (!r.ok) throw new Error(`Finnhub ${r.status}`);
+    return (await r.json()).earningsCalendar || [];
+  }));
+  const ok = results.filter(r => r.status === 'fulfilled');
+  if (!ok.length) return res.status(502).json({ error: 'Finnhub earnings unavailable', details: results[0].reason?.message });
+
+  const seen = new Set();
+  const earningsCalendar = [];
+  for (const e of ok.flatMap(r => r.value)) {
+    const key = `${e.symbol}_${e.date}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const { symbol, date, hour, epsActual, epsEstimate, revenueActual, revenueEstimate } = e;
+    earningsCalendar.push({ symbol, date, hour, epsActual, epsEstimate, revenueActual, revenueEstimate });
+  }
+  const failed = results.length - ok.length;
+  // 전부 성공했을 때만 CDN에 1시간 캐시 (분당 60회 한도 보호)
+  res.setHeader('Cache-Control', failed ? 'no-store' : 's-maxage=3600, stale-while-revalidate=3600');
+  return res.json({ earningsCalendar, failedWindows: failed });
+}
+
 export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   const { symbol, type } = req.query;
@@ -18,10 +50,6 @@ export default async function handler(req, res) {
   fromDate.setDate(fromDate.getDate() - 30);
   const fromStr = fromDate.toISOString().split('T')[0];
   const toStr = today.toISOString().split('T')[0];
-
-  // 실적 캘린더: 과거 7일 ~ 미래 90일
-  const earnFrom = new Date(today.getTime() - 7*24*60*60*1000).toISOString().slice(0,10);
-  const earnTo = new Date(today.getTime() + 90*24*60*60*1000).toISOString().slice(0,10);
 
   // IPO 캘린더: 과거 60일 ~ 미래 180일 (최근 상장 + 예정 IPO 모두 추적)
   const ipoFrom = new Date(today.getTime() - 60*24*60*60*1000).toISOString().slice(0,10);
@@ -44,9 +72,10 @@ export default async function handler(req, res) {
     financials_quarterly: `/stock/financials-reported?symbol=${symbol}&freq=quarterly`,
     financials_annual: `/stock/financials-reported?symbol=${symbol}&freq=annual`,
     earnings: `/stock/earnings?symbol=${symbol}&limit=20`,
-    earnings_calendar: `/calendar/earnings?from=${earnFrom}&to=${earnTo}`,
     ipo_calendar: `/calendar/ipo?from=${ipoFrom}&to=${ipoTo}`,
   };
+
+  if (type === 'earnings_calendar') return earningsCalendar(res);
 
   const path = endpoints[type];
   if (!path) {

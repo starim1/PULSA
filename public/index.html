@@ -247,6 +247,8 @@ body.has-notch .topbar{
   filter:drop-shadow(0 0 4px rgba(184,218,255,0.5));
   animation:ice-shimmer 5s ease-in-out infinite;
 }
+:root[data-theme="light"] .tb-title .brand-text{background-image:linear-gradient(135deg,#12395f 0%,#1e6fd9 45%,#3f8fe0 70%,#12395f 100%);filter:none;}
+@media(prefers-color-scheme:light){:root:not([data-theme="dark"]) .tb-title .brand-text{background-image:linear-gradient(135deg,#12395f 0%,#1e6fd9 45%,#3f8fe0 70%,#12395f 100%);filter:none;}}
 .tb-mark{
   width:30px;height:30px;border-radius:8px;
   background:linear-gradient(135deg,#0d2340 0%,#1a3a5c 100%);
@@ -933,79 +935,91 @@ body.has-notch .topbar{
   cursor:pointer;font-size:12px;transition:all .15s;
 }
 .cal-view-toggle button.on{background:var(--accent);color:#fff;border-color:var(--accent);}
-.cal-month-header{
-  display:flex;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap;
+/* 카테고리 색 토큰: 셀·상세·리스트·필터가 모두 --c 하나를 공유 */
+.cc-econ{--c:#4a9eff}.cc-earn{--c:#f5b53d}.cc-holiday{--c:#ff5b6e}.cc-fomc{--c:#b57bff}
+.cc-conf{--c:#ec6fb4}.cc-kr{--c:#10d090}.cc-watch{--c:#ff8c42}
+:root[data-theme="light"] .cc-econ{--c:#1e6fd9}:root[data-theme="light"] .cc-earn{--c:#a86a00}
+:root[data-theme="light"] .cc-holiday{--c:#d02744}:root[data-theme="light"] .cc-fomc{--c:#7a3fd0}
+:root[data-theme="light"] .cc-conf{--c:#b8327c}:root[data-theme="light"] .cc-kr{--c:#0a7f59}
+:root[data-theme="light"] .cc-watch{--c:#bf5410}
+.cal-next{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px;}
+.cal-next:empty{display:none;}
+.cal-next button{
+  display:flex;align-items:center;gap:12px;text-align:left;min-width:0;padding:12px 14px;
+  background:var(--bg-card);border:1px solid var(--border2);border-radius:12px;color:var(--text);cursor:pointer;font:inherit;
 }
+.cal-next button:hover{border-color:var(--c);}
+.cal-next .dd{font-family:'JetBrains Mono',monospace;font-size:15px;font-weight:700;color:var(--c);min-width:44px;}
+.cal-next .nt{display:block;font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.cal-next .nd{display:block;font-size:11px;color:var(--text2);margin-top:2px;}
+.cal-bar{display:flex;align-items:center;gap:6px;margin-bottom:10px;}
+.cal-bar h3{font-size:18px;font-weight:700;margin:0 4px;min-width:112px;text-align:center;}
+.cal-bar .cal-view-toggle{margin:0 0 0 auto;gap:0;border:1px solid var(--border2);border-radius:9px;padding:2px;}
+.cal-bar .cal-view-toggle button{flex:none;white-space:nowrap;border:none;background:none;padding:6px 14px;border-radius:7px;}
+.cal-bar .cal-view-toggle button.on{background:var(--accent);color:#06281d;}
+#cal-filters button{display:inline-flex;align-items:center;gap:6px;min-height:32px;}
+#cal-filters button i{width:8px;height:8px;border-radius:50%;background:var(--c);flex-shrink:0;}
+#cal-filters button b{font-weight:600;opacity:.65;font-variant-numeric:tabular-nums;}
+#cal-filters button.on{background:var(--bg4);color:var(--text);border-color:var(--accent);}
+.cal-layout{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;align-items:start;}
+@media(min-width:1000px){.cal-layout{grid-template-columns:minmax(0,1fr) 340px;}#cal-day-detail{position:sticky;top:76px;}}
 .cal-grid{
-  display:grid;grid-template-columns:repeat(7,1fr);gap:3px;
-  background:var(--bg-card);padding:6px;border-radius:10px;border:1px solid var(--border);
+  display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:1px;overflow:hidden;
+  background:var(--border2);border-radius:12px;border:1px solid var(--border2);
 }
-.cal-dow{
-  text-align:center;font-size:10.5px;font-weight:700;padding:5px 0;
-  color:var(--text2);
-}
+.cal-dow{text-align:center;font-size:11px;font-weight:700;padding:8px 0;color:var(--text2);background:var(--bg2);}
+.cal-dow:first-child{color:var(--down);}
 .cal-cell{
-  min-height:52px;padding:5px 4px;border-radius:6px;
-  background:var(--bg3);cursor:pointer;transition:all .12s;
-  display:flex;flex-direction:column;gap:2px;font-size:11px;position:relative;
+  min-height:94px;padding:6px 5px;background:var(--bg2);cursor:pointer;color:var(--text);
+  display:flex;flex-direction:column;gap:4px;min-width:0;border:0;font:inherit;text-align:left;
 }
-.cal-cell:hover{background:var(--border);}
-.cal-cell.empty{background:transparent;cursor:default;}
-.cal-cell.today{border:2px solid var(--accent);background:rgba(16,208,144,0.1);}
-.cal-cell.sel{background:var(--accent);color:#fff;}
-.cal-cell.sel .cal-day-num{color:#fff;}
-.cal-cell.sun .cal-day-num{color:#ff5b6e;}
-.cal-cell.sat .cal-day-num{color:#4a9eff;}
-.cal-cell.holiday-day{background:rgba(255,91,110,0.08);}
-.cal-day-num{font-weight:700;font-size:12px;}
-.cal-cell-events{display:flex;flex-direction:column;gap:1px;overflow:hidden;}
+.cal-cell:hover{background:var(--bg3);}
+.cal-cell.empty{background:var(--bg);cursor:default;}
+.cal-cell.past .cal-cell-event{opacity:.55;}
+.cal-cell.past .cal-day-num{color:var(--text2);}
+.cal-cell.sel{background:var(--bg3);box-shadow:inset 0 0 0 2px var(--accent);}
+.cal-cell:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;}
+.cal-day-num{font-weight:700;font-size:12px;min-width:22px;height:22px;line-height:22px;align-self:flex-start;text-align:center;border-radius:11px;}
+.cal-cell.off .cal-day-num{color:var(--down);}
+.cal-cell.today .cal-day-num{background:var(--accent);color:#06281d;}
+.cal-cell-events{display:flex;flex-direction:column;gap:2px;min-width:0;}
 .cal-cell-event{
-  font-size:9px;padding:1px 4px;border-radius:3px;
-  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600;
+  font-size:10.5px;line-height:15px;padding:0 5px;border-radius:4px;font-weight:600;color:var(--c);
+  background:color-mix(in srgb,var(--c) 14%,transparent);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
 }
-.cal-cell-event.econ,.cal-cell-event.cat-econ{background:rgba(74,158,255,0.15);color:#4a9eff;}
-.cal-cell-event.earn,.cal-cell-event.cat-earn{background:rgba(245,181,61,0.15);color:#f5b53d;}
-.cal-cell-event.holiday,.cal-cell-event.cat-holiday{background:rgba(255,91,110,0.15);color:#ff5b6e;}
-.cal-cell-event.watch,.cal-cell-event.cat-watch{background:rgba(255,140,66,0.15);color:#ff8c42;}
-.cal-cell-event.cat-fomc{background:rgba(191,114,255,0.15);color:#bf72ff;}
-.cal-cell-event.cat-conf{background:rgba(38,215,130,0.15);color:#26d782;}
-.cal-cell-event.cat-kr{background:rgba(16,208,144,0.15);color:#10d090;}
-.cal-cell-more{font-size:9px;color:var(--text3);font-weight:600;}
+.cal-cell-event.hi{background:var(--c);color:#0a1628;}
+:root[data-theme="light"] .cal-cell-event.hi{color:#fff;}
+.cal-cell-more{font-size:10px;color:var(--text2);font-weight:600;padding-left:5px;}
+.cal-panel{background:var(--bg-card);border:1px solid var(--border2);border-radius:12px;padding:14px;margin-bottom:10px;}
+.cal-panel-h{display:flex;align-items:baseline;gap:8px;font-size:14px;font-weight:700;margin-bottom:4px;}
+.cal-panel-h span{font-size:11.5px;color:var(--text2);font-weight:600;}
+.cal-row{display:flex;gap:10px;padding:10px 0;border-top:1px solid var(--border);align-items:flex-start;}
+.cal-row .t{width:42px;flex-shrink:0;font-family:'JetBrains Mono',monospace;font-size:11.5px;font-weight:600;color:var(--text2);padding-top:1px;}
+.cal-row .b{flex:1;min-width:0;border-left:3px solid var(--c);padding-left:10px;}
+.cal-row .n{font-size:13px;font-weight:600;line-height:1.4;color:var(--text);text-decoration:none;overflow-wrap:anywhere;}
+.cal-row a.n:hover{text-decoration:underline;}
+.cal-row .m{font-size:11.5px;color:var(--text2);margin-top:3px;line-height:1.5;}
+.cal-tag{display:inline-block;font-size:10.5px;font-weight:700;color:var(--c);margin-right:6px;}
+.cal-tag.key{color:var(--text);background:color-mix(in srgb,var(--c) 28%,transparent);padding:0 5px;border-radius:4px;}
+.cal-tag.est{color:var(--text2);border:1px dashed var(--text3);padding:0 4px;border-radius:4px;font-weight:600;}
+.cal-res{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;}
+.cal-res span{font-size:11.5px;font-weight:600;padding:3px 7px;border-radius:6px;background:var(--bg3);color:var(--text2);}
+.cal-res .up{background:var(--up-bg);color:var(--up);}.cal-res .down{background:var(--down-bg);color:var(--down);}
+.cal-none{font-size:12.5px;color:var(--text2);padding:10px 0 2px;}
+.cal-legend{font-size:11.5px;color:var(--text2);margin-top:10px;line-height:1.6;}
 @media (max-width:600px){
-  .cal-grid{padding:4px;gap:2px;}
-  .cal-cell{
-    min-height:48px;padding:4px 3px;
-    overflow:hidden;align-items:center;
-  }
-  .cal-day-num{font-size:11px;line-height:1.2;text-align:center;width:100%;}
-  .cal-cell-events{
-    display:flex;flex-direction:row;flex-wrap:wrap;
-    gap:2px;justify-content:center;align-items:center;
-    width:100%;margin-top:2px;
-  }
-  .cal-cell-event{
-    font-size:0 !important;line-height:0;padding:0;
-    width:6px !important;height:6px !important;
-    border-radius:50%;flex-shrink:0;
-    color:transparent;overflow:hidden;
-  }
-  .cal-cell-event.econ,.cal-cell-event.cat-econ{background:#4a9eff !important;}
-  .cal-cell-event.earn,.cal-cell-event.cat-earn{background:#f5b53d !important;}
-  .cal-cell-event.holiday,.cal-cell-event.cat-holiday{background:#ff5b6e !important;}
-  .cal-cell-event.watch,.cal-cell-event.cat-watch{background:#ff8c42 !important;}
-  .cal-cell-event.cat-fomc{background:#bf72ff !important;}
-  .cal-cell-event.cat-conf{background:#26d782 !important;}
-  .cal-cell-event.cat-kr{background:#10d090 !important;}
-  .cal-cell-more{
-    font-size:9px;color:var(--text3);font-weight:600;
-    width:100%;text-align:center;line-height:1;margin-top:2px;
-  }
-  .cal-dow{font-size:10px;padding:4px 0;}
-}
-@media (max-width:380px){
-  .cal-cell{min-height:42px;padding:3px 2px;}
-  .cal-day-num{font-size:10px;}
-  .cal-cell-event{width:5px !important;height:5px !important;}
+  .cal-next{grid-template-columns:1fr;gap:6px;}
+  .cal-next button{padding:9px 12px;}
+  .cal-next button:nth-child(3){display:none;}
+  .cal-bar h3{font-size:16px;min-width:96px;margin:0;}
+  .cal-bar .cal-view-toggle button{padding:6px 10px;}
+  .cal-bar .cal-view-toggle button span{display:none !important;}
+  .cal-cell{min-height:54px;padding:4px 2px;align-items:center;gap:3px;}
+  .cal-day-num{align-self:center;}
+  .cal-cell-events{flex-direction:row;flex-wrap:wrap;gap:3px;justify-content:center;}
+  .cal-cell-event,.cal-cell-event.hi{font-size:0;line-height:0;padding:0;width:6px;height:6px;border-radius:50%;background:var(--c);}
+  .cal-cell-event.hi{width:14px;border-radius:3px;}
+  .cal-cell-more{font-size:9px;line-height:8px;padding:0;}
 }
 .cal-filter button{
   padding:6px 12px;font-size:11px;cursor:pointer;border-radius:7px;
@@ -1879,46 +1893,34 @@ body.has-notch .topbar{
   <div class="screen" id="screen-calendar">
     <div class="main">
       <div class="sec-title"><span class="sec-icon" data-icon="calendar"></span>경제 캘린더 <button class="btn btn-sm" onclick="refreshCalendar()" style="margin-left:auto">새로고침</button></div>
-      <!-- View Toggle -->
-      <div class="cal-view-toggle">
-        <button class="on" data-view="month" onclick="setCalView('month')"><span data-icon="grid" data-icon-size="13" style="display:inline-flex"></span>월간</button>
-        <button data-view="list" onclick="setCalView('list')"><span data-icon="newspaper" data-icon-size="13" style="display:inline-flex"></span>리스트</button>
+      <div class="cal-next" id="cal-next"></div>
+      <div class="cal-bar">
+        <span id="cal-month-nav" style="display:flex;align-items:center;gap:2px">
+          <button class="btn btn-sm btn-icon" aria-label="이전 달" onclick="calMonthShift(-1)"><span data-icon="chevron-left" data-icon-size="14" class="ico"></span></button>
+          <h3 id="cal-month-title">—</h3>
+          <button class="btn btn-sm btn-icon" aria-label="다음 달" onclick="calMonthShift(1)"><span class="ico" data-icon="chevron-right" data-icon-size="14"></span></button>
+          <button class="btn btn-sm" onclick="calMonthShift(0)" style="margin-left:4px">오늘</button>
+        </span>
+        <div class="cal-view-toggle">
+          <button class="on" data-view="month" onclick="setCalView('month')"><span data-icon="grid" data-icon-size="13" style="display:inline-flex"></span>월간</button>
+          <button data-view="list" onclick="setCalView('list')"><span data-icon="newspaper" data-icon-size="13" style="display:inline-flex"></span>리스트</button>
+        </div>
       </div>
-      <!-- Filter -->
-      <div class="cal-filter">
-        <button class="on" data-cal="all" onclick="setCalFilter('all')">전체</button>
-        <button data-cal="econ" onclick="setCalFilter('econ')">경제 지표</button>
-        <button data-cal="fomc" onclick="setCalFilter('fomc')">중앙은행</button>
-        <button data-cal="earn" onclick="setCalFilter('earn')">실적</button>
-        <button data-cal="conf" onclick="setCalFilter('conf')">기업 행사</button>
-        <button data-cal="holiday" onclick="setCalFilter('holiday')">휴장일</button>
-        <button data-cal="kr" onclick="setCalFilter('kr')">한국</button>
-        <button data-cal="watch" onclick="setCalFilter('watch')">관심·보유</button>
+      <div class="cal-filter" id="cal-filters"></div>
+
+      <div id="cal-month-view" class="cal-layout">
+        <div>
+          <div class="cal-grid">
+            <div class="cal-dow">일</div><div class="cal-dow">월</div><div class="cal-dow">화</div>
+            <div class="cal-dow">수</div><div class="cal-dow">목</div><div class="cal-dow">금</div><div class="cal-dow">토</div>
+            <div id="cal-grid-cells" style="display:contents"></div>
+          </div>
+          <div class="cal-legend">진하게 칠한 일정은 핵심 일정입니다. 시간은 모두 한국 시간이고, <span class="cal-tag est" style="margin:0">예상일</span> 표시는 공식 날짜가 아니라 매년 패턴으로 추정한 날짜입니다.</div>
+        </div>
+        <div id="cal-day-detail"></div>
       </div>
 
-      <!-- Month View -->
-      <div id="cal-month-view">
-        <div class="cal-month-header">
-          <button class="btn btn-sm btn-icon" onclick="calMonthShift(-1)"><span data-icon="chevron-left" data-icon-size="14" class="ico"></span></button>
-          <div id="cal-month-title" style="flex:1;text-align:center;font-weight:700;font-size:15px">—</div>
-          <button class="btn btn-sm btn-icon" onclick="calMonthShift(1)"><span class="ico" data-icon="chevron-right" data-icon-size="14"></span></button>
-          <button class="btn btn-sm" onclick="calMonthShift(0)" style="margin-left:6px">오늘</button>
-        </div>
-        <div class="cal-grid">
-          <div class="cal-dow">일</div><div class="cal-dow">월</div><div class="cal-dow">화</div>
-          <div class="cal-dow">수</div><div class="cal-dow">목</div><div class="cal-dow">금</div><div class="cal-dow">토</div>
-          <div id="cal-grid-cells" style="grid-column:span 7;display:contents"></div>
-        </div>
-        <div id="cal-day-detail" style="margin-top:14px"></div>
-      </div>
-
-      <!-- List View -->
       <div id="cal-list-view" style="display:none">
-        <div style="display:flex;gap:8px;margin-bottom:10px;align-items:center;justify-content:flex-end">
-          <span style="font-size:11px;color:var(--text2)">정렬:</span>
-          <button class="btn btn-sm on" id="cal-sort-date-btn" onclick="setCalSort('date')">날짜순</button>
-          <button class="btn btn-sm" id="cal-sort-imp-btn" onclick="setCalSort('importance')">중요도순</button>
-        </div>
         <div id="cal-list"><div class="ltxt">로딩 중...</div></div>
       </div>
     </div>
@@ -9965,43 +9967,37 @@ async function fetchIdx(tk){
 let CAL_DATA=[];
 let CAL_VIEW='month';
 let CAL_MONTH_DATE=new Date();  // 현재 보고 있는 월
-let CAL_SEL_DATE=null;
+let CAL_SEL_DATE=localDateStr(new Date());
+const CAL_CACHE_KEY='cal_cache_v6';  // v6: 공식 일정·예상일 표시·실적 결과 구조화
 
 function setCalView(view){
   CAL_VIEW=view;
   document.querySelectorAll('.cal-view-toggle button').forEach(b=>b.classList.toggle('on',b.dataset.view===view));
-  if(view==='month'){
-    $('cal-month-view').style.display='block';
-    $('cal-list-view').style.display='none';
-    renderCalendarMonth();
-  }else{
-    $('cal-month-view').style.display='none';
-    $('cal-list-view').style.display='block';
-    renderCalendar();
-  }
+  $('cal-month-view').style.display=view==='month'?'':'none';
+  $('cal-list-view').style.display=view==='list'?'':'none';
+  $('cal-month-nav').style.display=view==='month'?'flex':'none';
+  drawCalendar();
 }
 
 function calMonthShift(delta){
-  if(delta===0){
-    CAL_MONTH_DATE=new Date();
-  }else{
-    CAL_MONTH_DATE=new Date(CAL_MONTH_DATE.getFullYear(),CAL_MONTH_DATE.getMonth()+delta,1);
-  }
-  CAL_SEL_DATE=null;
-  $('cal-day-detail').innerHTML='';
-  renderCalendarMonth();
+  const now=new Date();
+  CAL_MONTH_DATE=delta===0?now:new Date(CAL_MONTH_DATE.getFullYear(),CAL_MONTH_DATE.getMonth()+delta,1);
+  // 이번 달이면 오늘, 다른 달이면 1일을 선택해 상세 패널이 비지 않게 한다
+  CAL_SEL_DATE=localDateStr(CAL_MONTH_DATE.getMonth()===now.getMonth()&&CAL_MONTH_DATE.getFullYear()===now.getFullYear()?now:CAL_MONTH_DATE);
+  drawCalendar();
 }
 
 async function refreshCalendar(){
-  try{localStorage.removeItem('cal_cache');}catch(e){}
-  loadCalendar();
+  try{localStorage.removeItem(CAL_CACHE_KEY);}catch(e){}
+  await loadCalendar();
 }
 
 async function loadCalendar(){
   if($('cal-list'))$('cal-list').innerHTML='<div class="ltxt">로딩 중...</div>';
 
   // 캐시: 6시간 (하루 4회 자동 최신화 — 실적 발표 시간대를 더 자주 반영)
-  const cacheKey='cal_cache_v5';  // v5: 매출 서프라이즈 + TTL 6h
+  ['cal_cache','cal_cache_v4','cal_cache_v5'].forEach(k=>{try{localStorage.removeItem(k);}catch(e){}});
+  const cacheKey=CAL_CACHE_KEY;
   try{
     const cached=localStorage.getItem(cacheKey);
     if(cached){
@@ -10009,27 +10005,29 @@ async function loadCalendar(){
       if(Date.now()-time<6*60*60*1000){
         // Date 객체 복원
         CAL_DATA=data.map(e=>({...e,date:new Date(e.date)}));
-        if(CAL_VIEW==='month')renderCalendarMonth();
-        else renderCalendar();
+        drawCalendar();
         return;
       }
     }
   }catch(e){}
 
-  CAL_DATA=[];
-  const today=new Date();
   const events=getStaticEvents();
 
   // 미국장 휴장일
   events.push(...getMarketHolidays());
+
+  // 실적 API를 기다리는 동안 정적 일정부터 먼저 보여준다
+  const firstPast=new Date();firstPast.setMonth(firstPast.getMonth()-1,1);firstPast.setHours(0,0,0,0);
+  CAL_DATA=events.filter(e=>e.date>=firstPast).sort((a,b)=>a.date-b.date);
+  drawCalendar();
 
   // ─── 실제 실적 발표 일정 (Finnhub earnings/calendar) ───
   // 무료 플랜 지원, 향후 90일 데이터, 정확한 날짜 + 시간
   let addedSymbols=new Set();  // 이미 추가된 종목 (중복 방지)
   try{
     const earningsResp=await fetch('/api/finnhub?type=earnings_calendar').then(r=>r.ok?r.json():null).catch(()=>null);
-    const list=earningsResp?.earningsCalendar;
-    if(Array.isArray(list)){
+    const list=earningsResp?.earningsCalendar||[];
+    {
       const watchTickers=watchlist.map(w=>w.tk.replace(/\.(KS|KQ|US)$/i,''));
       const portfolioTickers=portfolio.map(p=>p.tk.replace(/\.(KS|KQ|US)$/i,''));
       // 대규모 기업 — Mag 7 + S&P500 핵심 + 빅테크 + 금융 + 헬스 + 소비재 + 산업 + 한국 ADR
@@ -10074,56 +10072,27 @@ async function loadCalendar(){
         const [yy,mm,dd]=e.date.split('-').map(Number);
         if(hour==='bmo'){
           dateObj=nyEventDate(yy,mm,dd,8,0);
-          timeNote='한국 22:00 발표 · 장 시작 전';
+          timeNote='장 시작 전 발표 (시각은 대략)';
         }else if(hour==='amc'){
           dateObj=nyEventDate(yy,mm,dd,16,30);
-          timeNote='한국 새벽 06:30 발표 · 장 마감 후';
+          timeNote='장 마감 후 발표 (시각은 대략)';
         }else if(hour==='dmh'){
           dateObj=nyEventDate(yy,mm,dd,12,0);
           timeNote='장 중 발표';
         }else{
           dateObj=new Date(yy,mm-1,dd);
-          timeNote='시간 미정';
+          timeNote='발표 시각 미정 (미국 날짜 기준)';
         }
-        // 실적 발표 결과 자동 표시 (Finnhub epsActual + revenueActual)
-        const hasActual=e.epsActual!=null&&e.epsActual!==undefined;
-        let titlePrefix='';
-        let metaParts=[];
-        if(hasActual){
-          // 발표 완료 — EPS + 매출 양쪽 비교
-          const actual=Number(e.epsActual).toFixed(2);
-          const estimate=e.epsEstimate?Number(e.epsEstimate).toFixed(2):null;
-          let beatMiss='';
-          if(estimate){
-            const diff=((Number(e.epsActual)-Number(e.epsEstimate))/Math.abs(Number(e.epsEstimate)))*100;
-            if(diff>0)beatMiss=` · 📈 EPS 비트 +${diff.toFixed(1)}%`;
-            else if(diff<0)beatMiss=` · 📉 EPS 미스 ${diff.toFixed(1)}%`;
-            else beatMiss=' · EPS 부합';
-          }
-          // 매출 서프라이즈
-          let revPart='';
-          if(e.revenueActual!=null){
-            const fmtRev=(v)=>v>=1e9?`$${(v/1e9).toFixed(2)}B`:v>=1e6?`$${(v/1e6).toFixed(1)}M`:`$${v.toLocaleString()}`;
-            const revStr=fmtRev(e.revenueActual);
-            if(e.revenueEstimate!=null){
-              const revDiff=((e.revenueActual-e.revenueEstimate)/Math.abs(e.revenueEstimate))*100;
-              const revSign=revDiff>=0?'+':'';
-              revPart=` · 매출 ${revStr} (${revSign}${revDiff.toFixed(1)}%)`;
-            }else{
-              revPart=` · 매출 ${revStr}`;
-            }
-          }
-          titlePrefix='✅ ';
-          metaParts.push(`${tag} · 발표 완료 · 실제 EPS $${actual}${estimate?` (예상 $${estimate})`:''}${beatMiss}${revPart}`);
-        }else{
-          const epsNote=e.epsEstimate?` · 예상 EPS $${Number(e.epsEstimate).toFixed(2)}`:'';
-          metaParts.push(`${tag} · ${timeNote}${epsNote}`);
-        }
+        // 실적 결과는 구조화해서 저장하고, 표시는 calRow에서 담당
+        const num=v=>v==null||v===''||isNaN(Number(v))?null:Number(v);
+        const hasActual=num(e.epsActual)!=null;
+        const estNote=!hasActual&&num(e.epsEstimate)!=null?` · 예상 EPS $${num(e.epsEstimate).toFixed(2)}`:'';
         events.push({
           date:dateObj,
-          title:`${titlePrefix}${e.symbol} 실적 발표`,
+          title:`${e.symbol} 실적 발표`,
           type:'earn',
-          meta:metaParts.join(''),
+          meta:`${tag} · ${hasActual?'발표 완료':timeNote}${estNote}`,
+          res:hasActual?{eps:num(e.epsActual),epsE:num(e.epsEstimate),rev:num(e.revenueActual),revE:num(e.revenueEstimate)}:undefined,
           imp:isWatch||isPortfolio?3:2,
           url:`https://finance.yahoo.com/quote/${e.symbol}/`,
         });
@@ -10151,14 +10120,17 @@ async function loadCalendar(){
             const isWatch=watchTickers.includes(sym);
             const isPortfolio=portfolioTickers.includes(sym);
             const tag=isPortfolio?'보유 종목':(isWatch?'관심 종목':'주요 종목');
-            // AV는 시간 정보 없음 → 장 마감 후 (대부분 빅테크는 amc)
-            const dateObj=nyEventDate(yy,mm,dd,16,30);
+            // timeOfTheDay가 있을 때만 시각을 계산하고, 없으면 미정으로 둔다
+            const tod=(e.timeOfTheDay||'').toLowerCase();
+            const pre=tod.includes('pre'),post=tod.includes('post')||tod.includes('after');
+            const dateObj=pre?nyEventDate(yy,mm,dd,8,0):post?nyEventDate(yy,mm,dd,16,30):new Date(yy,mm-1,dd);
+            const avTime=pre?'장 시작 전 발표 (시각은 대략)':post?'장 마감 후 발표 (시각은 대략)':'발표 시각 미정 (미국 날짜 기준)';
             const epsNote=e.estimate&&e.estimate!=='None'?` · 예상 EPS $${Number(e.estimate).toFixed(2)}`:'';
             events.push({
               date:dateObj,
               title:`${sym} 실적 발표`,
               type:'earn',
-              meta:`${tag} · 한국 새벽 06:30 발표 예정${epsNote}`,
+              meta:`${tag} · ${avTime}${epsNote}`,
               imp:isWatch||isPortfolio?3:2,
               url:`https://finance.yahoo.com/quote/${sym}/`,
             });
@@ -10170,8 +10142,6 @@ async function loadCalendar(){
           console.warn('[Pulsa] AV earnings calendar 실패 - 무료 한도 가능성');
         }
       }catch(e){console.warn('[Pulsa] AV 보강 에러:',e);}
-    }else{
-      console.warn('[Pulsa] Finnhub earnings 데이터 없음');
     }
   }catch(e){console.warn('[Pulsa] earnings 실패:',e);}
 
@@ -10215,14 +10185,15 @@ async function loadCalendar(){
 
   events.sort((a,b)=>a.date-b.date);
   // 과거 1주일 ~ 미래 모두
-  const past=new Date();past.setDate(past.getDate()-7);
+  // 지난달 1일부터 보관 (이번 달 화면이 비지 않도록)
+  const past=new Date();past.setMonth(past.getMonth()-1,1);past.setHours(0,0,0,0);
   CAL_DATA=events.filter(e=>e.date>=past);
 
-  // 캐시 저장
-  try{localStorage.setItem(cacheKey,JSON.stringify({data:CAL_DATA,time:Date.now()}));}catch(e){}
-
-  if(CAL_VIEW==='month')renderCalendarMonth();
-  else renderCalendar();
+  // 실적을 못 받아온 결과는 캐시하지 않는다 (6시간 동안 빈 실적이 고정되는 문제 방지)
+  if(addedSymbols.size){
+    try{localStorage.setItem(cacheKey,JSON.stringify({data:CAL_DATA,time:Date.now()}));}catch(e){}
+  }
+  drawCalendar();
 }
 
 // ═══════════════════════════════════════════════════════════
@@ -10287,8 +10258,8 @@ function getStaticEvents(){
       {y:2026,m:7,d:29},{y:2026,m:9,d:16},{y:2026,m:10,d:28},{y:2026,m:12,d:9},
     ],
     2027:[
-      {y:2027,m:1,d:27},{y:2027,m:3,d:17},{y:2027,m:4,d:28},{y:2027,m:6,d:16},
-      {y:2027,m:7,d:28},{y:2027,m:9,d:22},{y:2027,m:10,d:27},{y:2027,m:12,d:8},
+      {y:2027,m:1,d:27},{y:2027,m:3,d:17},{y:2027,m:4,d:28},{y:2027,m:6,d:9},
+      {y:2027,m:7,d:28},{y:2027,m:9,d:15},{y:2027,m:10,d:27},{y:2027,m:11,d:17},
     ],
   };
   for(const yr of Object.keys(FOMC_DATES)){
@@ -10297,7 +10268,7 @@ function getStaticEvents(){
         date:nyEventDate(f.y,f.m,f.d,14,0),  // ET 14:00
         title:'FOMC 금리 결정',
         type:'econ',
-        meta:'Fed · 한국 새벽 04:00 발표 · 파월 의장 기자회견',
+        meta:'Fed · 한국 새벽 04:00 발표 · 의장 기자회견',
         imp:3,
         url:`https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm`,
       });
@@ -10305,19 +10276,92 @@ function getStaticEvents(){
   }
 
   // ─── 알고리즘: 매년 자동 생성 일정 (현재 연도 ±1년) ───
+  const algo=[];
   for(let yOff=-1;yOff<=2;yOff++){
     const y=curYr+yOff;
-    addYearlyEvents(events,y);
-    addAnnualSpecial(events,y);
+    addYearlyEvents(algo,y);
+    addAnnualSpecial(algo,y);
   }
+  events.push(...applyOfficialDates(algo));
 
   // ─── 메이저 기업 컨퍼런스 (매년 비슷한 시기) ───
   for(let yOff=0;yOff<=1;yOff++){
     const y=curYr+yOff;
-    addMajorConferences(events,y);
+    const conf=[];addMajorConferences(conf,y);
+    conf.forEach(e=>{e.est=true;});
+    events.push(...conf);
   }
 
   return events;
+}
+
+// 기관이 공개한 공식 일정 (2026-12-27 확인). [월-일] 은 발표 현지 날짜.
+// 출처: bls.gov/schedule, bea.gov/news/schedule, ecb.europa.eu, boj.or.jp, 한국은행 발표(서울경제 보도)
+// 해마다 새 일정이 나오면 여기에만 연도를 추가하면 된다. 없는 연도는 '예상일'로 표시된다.
+const OFFICIAL_DATES={
+  '미국 비농업 고용 (NFP)':{2026:'12-04',2027:'01-08 02-05 03-05 04-02 05-07 06-04 07-02 08-06 09-03 10-08 11-05 12-03'},
+  '미국 CPI (소비자물가지수)':{2026:'12-10',2027:'01-13 02-11 03-10 04-13 05-12 06-10 07-14 08-11 09-14 10-14 11-10 12-10'},
+  '미국 PPI (생산자물가지수)':{2026:'12-15',2027:'01-14 02-12 03-12 04-14 05-13 06-11 07-15 08-10 09-10 10-15 11-12 12-15'},
+  '미국 PCE (개인소비지출)':{2026:'12-23',2027:'01-28 02-25 03-31 04-29 05-27 06-25 07-29 08-25 09-30 10-28 11-24 12-22'},
+  '미국 GDP':{2027:'01-28 02-25 03-31 04-29 05-27 06-25 07-29 08-25 09-30 10-28 11-24 12-22'},
+  '한국은행 금통위 (기준금리 결정)':{2027:'01-14 02-25 04-09 05-27 07-15 08-26 10-15 11-25'},
+  'ECB 통화정책 회의':{2026:'12-17',2027:'02-04 03-18 04-29 06-10 07-22 09-09 10-28 12-16'},
+  'BOJ 통화정책 회의':{2026:'12-18',2027:'01-22 03-18 04-28 06-11 07-22 09-22 10-29 12-17'},
+};
+const NY_DATE_FMT=new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'});
+
+// 추정 일정 → 공식 날짜가 있으면 교체, 없으면 est 표시
+function applyOfficialDates(events){
+  const keyOf=t=>t.startsWith('미국 GDP')?'미국 GDP':t;
+  const local=t=>/금통위|BOJ/.test(t);           // 한국·일본 현지 날짜 기준
+  const DAY=86400000;
+  const closed={};                                 // 미국 공휴일엔 정부 통계가 나오지 않는다
+  const isClosed=ds=>{
+    const y=+ds.slice(0,4);
+    if(!closed[y])closed[y]=new Set(computeUSMarketHolidays(y).filter(h=>!/조기 마감/.test(h.meta)).map(h=>localDateStr(h.date)));
+    const dow=new Date(ds+'T12:00:00Z').getUTCDay();
+    return dow===0||dow===6||closed[y].has(ds);
+  };
+  const tpl={},out=[];
+  for(const e of events){
+    const key=keyOf(e.title),off=OFFICIAL_DATES[key];
+    if(off){
+      if(!tpl[key])tpl[key]=e;
+      const ds=local(e.title)?localDateStr(e.date):NY_DATE_FMT.format(e.date);
+      const list=off[ds.slice(0,4)];
+      // 한 해 전체가 공개된 연도는 통째로, 일부만 아는 연도는 해당 월만 교체
+      if(list&&(list.includes(' ')||list.slice(0,2)===ds.slice(5,7)))continue;
+    }
+    if(e.title==='ADP 민간 고용'){                   // ADP는 고용보고서 이틀 전 수요일
+      const [y,m]=NY_DATE_FMT.format(new Date(e.date.getTime()+4*DAY)).split('-');
+      const nfp=(OFFICIAL_DATES['미국 비농업 고용 (NFP)'][y]||'').split(' ').find(d=>d.startsWith(m));
+      if(nfp)e.date=new Date(nyEventDate(+y,+m,+nfp.slice(3),8,15).getTime()-2*DAY);
+    }
+    if(e.type==='holiday'||/옵션/.test(e.title)){out.push(e);continue;}
+    const usStat=/^(BLS|ADP|BEA|Census|ISM|UMich|Conference|S&P|Fed ·|노동부|EIA|재무부)/.test(e.meta||'');
+    if(usStat){
+      const step=/실업수당/.test(e.title)?-1:1;
+      for(let i=0;i<5&&isClosed(NY_DATE_FMT.format(e.date));i++)e.date=new Date(e.date.getTime()+step*DAY);
+    }
+    e.est=!/신규 실업수당|EIA 원유재고/.test(e.title);
+    out.push(e);
+  }
+  for(const key in OFFICIAL_DATES){
+    if(!tpl[key])continue;
+    for(const y in OFFICIAL_DATES[key])OFFICIAL_DATES[key][y].split(' ').forEach((md,i)=>{
+      const [m,d]=md.split('-').map(Number);
+      const e={...tpl[key],est:false};
+      if(key==='한국은행 금통위 (기준금리 결정)')e.date=new Date(y,m-1,d,10,0);
+      else if(key==='BOJ 통화정책 회의')e.date=new Date(y,m-1,d,12,0);
+      else e.date=nyEventDate(+y,m,d,8,key.startsWith('ECB')?15:30);
+      if(key==='미국 GDP'){
+        e.title=`미국 GDP ${[4,1,2,3][Math.floor(i/3)]}분기 (${['속보치','잠정치','확정치'][i%3]})`;
+        e.imp=i%3===0?3:2;
+      }
+      out.push(e);
+    });
+  }
+  return out;
 }
 
 // 매년 반복되는 정기 일정 (알고리즘)
@@ -10396,7 +10440,7 @@ function addYearlyEvents(events,year){
     // ISM 제조업 PMI - 매월 첫째 영업일 ET 10:00
     let ismMfg=nthWeekdayOfMonth(year,m,1,1);  // 첫째 월요일
     let testD=new Date(year,m-1,1);
-    while(testD.getDay()===0||testD.getDay()===6)testD.setDate(testD.getDate()+1);
+    while(testD.getDay()===0||testD.getDay()===6||(m===1&&testD.getDate()===1))testD.setDate(testD.getDate()+1);
     ismMfg=testD.getDate();
     events.push({
       date:nyEventDate(year,m,ismMfg,10,0),
@@ -10601,7 +10645,7 @@ function addYearlyEvents(events,year){
       title:'미국 10년물 국채 입찰',
       type:'econ',
       meta:'재무부 · 한국 새벽 03:00 · 시장 벤치마크 금리',
-      imp:3,
+      imp:2,
       url:'https://www.treasurydirect.gov/auctions/upcoming/',
     });
     // 30년물 - 10년물 다음날 목요일
@@ -10798,6 +10842,17 @@ function addYearlyEvents(events,year){
 
 // 한국 휴장일
 function addKoreanHolidays(events,year){
+  // 2027년: 주말·대체공휴일을 반영한 평일 휴장일. est는 거래소 공지로 확인이 필요한 날
+  if(year===2027){
+    [['01-01','신정'],['02-08','설날'],['02-09','설날 대체'],['03-01','삼일절'],['05-03','노동절 대체',1],['05-05','어린이날'],
+     ['05-13','부처님오신날'],['07-19','제헌절 대체',1],['08-16','광복절 대체'],['09-14','추석'],['09-15','추석'],['09-16','추석'],
+     ['10-04','개천절 대체'],['10-11','한글날 대체'],['12-27','성탄절 대체'],['12-31','연말 휴장']].forEach(([md,name,est])=>{
+      const [m,d]=md.split('-').map(Number);
+      events.push({date:krEventDate(year,m,d),title:`한국장 휴장 (${name})`,type:'holiday',est:!!est,
+        meta:est?'휴장 여부 미확정 · 거래소 공지 확인 필요':'KOSPI/KOSDAQ 휴장',imp:1,url:'https://www.krx.co.kr/main/main.jsp'});
+    });
+    return;
+  }
   // 고정 휴장일
   const fixedHolidays=[
     {m:1,d:1,name:'신정'},
@@ -10811,6 +10866,7 @@ function addKoreanHolidays(events,year){
     {m:12,d:31,name:'연말 휴장'},
   ];
   for(const h of fixedHolidays){
+    if([0,6].includes(new Date(year,h.m-1,h.d).getDay()))continue;  // 주말은 원래 휴장
     events.push({
       date:krEventDate(year,h.m,h.d),
       title:`한국장 휴장 (${h.name})`,
@@ -11159,147 +11215,172 @@ function findWeekdayInRange(year,month,startDay,endDay,preferredDows){
   return startDay;
 }
 
+// ─── 캘린더 화면 그리기 ───
+const CAL_FILTERS=[['all','전체'],['key','핵심만'],['watch','관심·보유'],['econ','경제지표'],['fomc','중앙은행'],['earn','실적'],['kr','한국'],['conf','기업 행사'],['holiday','휴장']];
+let CAL_LIST_DAYS=30;
+const calEsc=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const calId=e=>e.date.getTime()+'_'+e.title;
+const calHasTime=e=>e.date.getHours()!==0||e.date.getMinutes()!==0||/한국 (새벽 )?0?0:00/.test(e.meta||'');
+const calTime=e=>calHasTime(e)?`${String(e.date.getHours()).padStart(2,'0')}:${String(e.date.getMinutes()).padStart(2,'0')}`:'';
+const calRank=e=>({watch:10,fomc:1}[getEventCategory(e)]||0)+(e.imp||1)*2+(e.type==='holiday'?5:0);
+const calDiff=ds=>Math.round((new Date(ds+'T00:00:00')-new Date(localDateStr(new Date())+'T00:00:00'))/86400000);
+const calRel=n=>n===0?'오늘':n===1?'내일':n===-1?'어제':n>0?`${n}일 후`:`${-n}일 전`;
+const calDayLabel=ds=>{const d=new Date(ds+'T00:00:00');return `${d.getMonth()+1}월 ${d.getDate()}일 (${'일월화수목금토'[d.getDay()]})`;};
+const calBeat=e=>e.res&&e.res.epsE!=null?Math.sign(e.res.eps-e.res.epsE):0;
+
+function drawCalendar(){
+  renderCalNext();
+  renderCalFilters();
+  if(CAL_VIEW==='month')renderCalendarMonth();else renderCalendar();
+}
+
+// 다가오는 핵심 일정 3개
+function renderCalNext(){
+  const el=$('cal-next');if(!el)return;
+  const now=new Date(),today=localDateStr(now);
+  const next=CAL_DATA.filter(e=>(e.imp||1)>=3&&e.type!=='holiday'&&!e.res&&(e.date>=now||(!calHasTime(e)&&localDateStr(e.date)===today))).slice(0,3);
+  el.innerHTML=next.map(e=>{
+    const ds=localDateStr(e.date),n=calDiff(ds);
+    return `<button class="cc-${getEventCategory(e)}" data-calday="${ds}"><span class="dd">${n===0?'오늘':'D-'+n}</span><span style="min-width:0"><span class="nt">${calEsc(e.title)}</span><span class="nd">${calDayLabel(ds)} ${calTime(e)}${e.est?' · 예상일':''}</span></span></button>`;
+  }).join('');
+}
+
+function renderCalFilters(){
+  const el=$('cal-filters');if(!el)return;
+  // 월간은 보고 있는 달, 리스트는 표시 중인 기간의 개수
+  const scope=CAL_VIEW==='month'
+    ?CAL_DATA.filter(e=>e.date.getFullYear()===CAL_MONTH_DATE.getFullYear()&&e.date.getMonth()===CAL_MONTH_DATE.getMonth())
+    :calListScope(CAL_DATA);
+  el.innerHTML=CAL_FILTERS.map(([k,label])=>`<button class="cc-${k} ${CAL_FILTER===k?'on':''}" aria-pressed="${CAL_FILTER===k}" onclick="setCalFilter('${k}')">${k==='all'||k==='key'?'':'<i></i>'}${label} <b>${applyCalFilter(scope,k).length}</b></button>`).join('');
+}
+
+function calCellTitle(e){
+  if(e.type==='earn'){
+    const b=calBeat(e);
+    return e.title.replace(' 실적 발표',' 실적')+(e.res?(b>0?' ▲':b<0?' ▼':' ✓'):'');
+  }
+  if(e.type==='holiday')return e.title.replace(/^한국장 휴장 \((.*)\)$/,'한국 휴장·$1');
+  return e.title.replace(/^미국 (?=CPI|PPI|PCE|GDP|비농업)/,'').replace(/ \((소비자물가지수|생산자물가지수|개인소비지출|기준금리 결정|NFP)\)/,'');
+}
+
 function renderCalendarMonth(){
-  const cellsEl=$('cal-grid-cells');
-  const titleEl=$('cal-month-title');
-  if(!cellsEl||!titleEl)return;
-
-  const year=CAL_MONTH_DATE.getFullYear();
-  const month=CAL_MONTH_DATE.getMonth();
-  titleEl.textContent=`${year}년 ${month+1}월`;
-
-  const firstDay=new Date(year,month,1);
-  const lastDay=new Date(year,month+1,0);
-  const startDow=firstDay.getDay();
-  const daysInMonth=lastDay.getDate();
-
-  const today=new Date();today.setHours(0,0,0,0);
-  const todayStr=localDateStr(today);
-
-  // 필터 적용
-  const filtered=applyCalFilter(CAL_DATA);
-
-  // 날짜별 이벤트 그룹화
-  const eventsByDate={};
-  filtered.forEach(e=>{
-    const ds=localDateStr(new Date(e.date));
-    if(!eventsByDate[ds])eventsByDate[ds]=[];
-    eventsByDate[ds].push(e);
-  });
-
-  let html='';
-  // 앞쪽 빈 셀
-  for(let i=0;i<startDow;i++){
-    html+='<div class="cal-cell empty"></div>';
+  const cellsEl=$('cal-grid-cells');if(!cellsEl)return;
+  const year=CAL_MONTH_DATE.getFullYear(),month=CAL_MONTH_DATE.getMonth();
+  $('cal-month-title').textContent=`${year}년 ${month+1}월`;
+  const byDate={};
+  applyCalFilter(CAL_DATA).forEach(e=>{(byDate[localDateStr(e.date)]??=[]).push(e);});
+  const closedDays=new Set(CAL_DATA.filter(e=>e.type==='holiday'&&!e.est&&/^한국장/.test(e.title)).map(e=>localDateStr(e.date)));
+  const todayStr=localDateStr(new Date());
+  const startDow=new Date(year,month,1).getDay(),days=new Date(year,month+1,0).getDate();
+  const empty='<div class="cal-cell empty"></div>';
+  let html=empty.repeat(startDow);
+  for(let d=1;d<=days;d++){
+    const ds=localDateStr(new Date(year,month,d));
+    const evs=(byDate[ds]||[]).sort((a,b)=>calRank(b)-calRank(a)||a.date-b.date);
+    const cls=['cal-cell',ds===todayStr&&'today',ds<todayStr&&'past',ds===CAL_SEL_DATE&&'sel',((startDow+d-1)%7===0||closedDays.has(ds))&&'off'].filter(Boolean).join(' ');
+    html+=`<button class="${cls}" data-calday="${ds}" aria-label="${calDayLabel(ds)}, 일정 ${evs.length}개">
+      <span class="cal-day-num">${d}</span>
+      <span class="cal-cell-events">${evs.slice(0,3).map(e=>`<span class="cal-cell-event cc-${getEventCategory(e)} ${(e.imp||1)>=3?'hi':''}">${calEsc(calCellTitle(e))}</span>`).join('')}${evs.length>3?`<span class="cal-cell-more">+${evs.length-3}</span>`:''}</span>
+    </button>`;
   }
-  // 날짜 셀
-  for(let d=1;d<=daysInMonth;d++){
-    const dt=new Date(year,month,d);
-    const dtStr=localDateStr(dt);
-    const dow=dt.getDay();
-    const dayEvents=eventsByDate[dtStr]||[];
-    const hasHoliday=dayEvents.some(e=>e.type==='holiday');
-
-    let cls='cal-cell';
-    if(dtStr===todayStr)cls+=' today';
-    if(CAL_SEL_DATE===dtStr)cls+=' sel';
-    if(dow===0)cls+=' sun';
-    else if(dow===6)cls+=' sat';
-    if(hasHoliday)cls+=' holiday-day';
-
-    // 셀 내 이벤트 (최대 3개) - 카테고리 색상 적용
-    const shownEvents=dayEvents.slice(0,3);
-    const eventsHtml=shownEvents.map(e=>{
-      const cat=getEventCategory(e);
-      const title=e.title.length>10?e.title.slice(0,9)+'…':e.title;
-      return `<div class="cal-cell-event cat-${cat}">${title}</div>`;
-    }).join('');
-    const moreCount=dayEvents.length-shownEvents.length;
-    const moreHtml=moreCount>0?`<div class="cal-cell-more">+${moreCount}</div>`:'';
-
-    html+=`<div class="${cls}" onclick="selectCalDay('${dtStr}')">
-      <div class="cal-day-num">${d}</div>
-      <div class="cal-cell-events">${eventsHtml}${moreHtml}</div>
-    </div>`;
-  }
-  cellsEl.innerHTML=html;
-
-  // 선택된 날짜가 있으면 상세 표시
-  if(CAL_SEL_DATE)showDayDetail(CAL_SEL_DATE);
+  cellsEl.innerHTML=html+empty.repeat((7-(startDow+days)%7)%7);
+  showDayDetail(CAL_SEL_DATE);
 }
 
-function selectCalDay(dateStr){
-  CAL_SEL_DATE=dateStr;
-  renderCalendarMonth();
-  showDayDetail(dateStr);
+function selectCalDay(ds){
+  const d=new Date(ds+'T00:00:00');
+  CAL_SEL_DATE=ds;
+  const moved=d.getMonth()!==CAL_MONTH_DATE.getMonth()||d.getFullYear()!==CAL_MONTH_DATE.getFullYear();
+  if(moved)CAL_MONTH_DATE=d;
+  if(CAL_VIEW!=='month')setCalView('month');
+  else if(moved)drawCalendar();
+  else renderCalendarMonth();
 }
 
-function showDayDetail(dateStr){
-  const detail=$('cal-day-detail');
-  if(!detail)return;
-  const dayEvents=CAL_DATA.filter(e=>localDateStr(new Date(e.date))===dateStr);
-  // 필터 적용
-  let filtered=applyCalFilter(dayEvents);
-
-  const dt=new Date(dateStr);
-  const dateLabel=dt.toLocaleDateString('ko-KR',{year:'numeric',month:'long',day:'numeric',weekday:'long'});
-  if(!filtered.length){
-    detail.innerHTML=`<div class="card"><strong style="font-size:13px">${dateLabel}</strong><div class="ltxt" style="margin-top:10px;text-align:left">일정 없음</div></div>`;
-    return;
+// 일정 한 줄 (날짜 상세·리스트 공용)
+function calRow(e){
+  const cat=getEventCategory(e),id=calId(e),on=isAlertOn(id);
+  // 시각은 왼쪽 열에 정확히 나오므로 메타의 고정 시각 문구(서머타임 때 틀림)는 제거
+  const meta=(e.meta||'').split(' · ').map(p=>p.replace(/^(한국|일본)\s*(새벽|오전|오후|밤|정오)?\s*(\d{1,2}:\d{2})?\s*(발표|잠정실적.*)?$/,'')).filter(Boolean).join(' · ');
+  const url=/^https?:\/\//.test(e.url||'')?e.url:'';
+  let res='';
+  if(e.res){
+    const r=e.res,money=v=>v>=1e9?`$${(v/1e9).toFixed(2)}B`:`$${(v/1e6).toFixed(0)}M`;
+    const chip=(name,a,b,f)=>{
+      if(a==null)return '';
+      if(b==null||b===0)return `<span>${name} ${f(a)}</span>`;
+      const p=(a-b)/Math.abs(b)*100;
+      return `<span class="${p>0?'up':p<0?'down':''}">${name} ${f(a)} · 예상 ${f(b)} (${p>=0?'+':''}${p.toFixed(1)}%)</span>`;
+    };
+    res=`<div class="cal-res">${chip('EPS',r.eps,r.epsE,v=>`${v<0?'-':''}$${Math.abs(v).toFixed(2)}`)}${chip('매출',r.rev,r.revE,money)}</div>`;
   }
-  // 시간순 정렬
-  filtered=[...filtered].sort((a,b)=>new Date(a.date)-new Date(b.date));
-  detail.innerHTML=`<div class="card">
-    <strong style="font-size:13px;display:block;margin-bottom:12px">${dateLabel}</strong>
-    ${filtered.map(e=>{
-      const stars='⭐'.repeat(e.imp||1);
-      const typeColors={econ:'#4a9eff',earn:'#f5b53d',holiday:'#ff5b6e'};
-      // 한국 시간 표시 (시간 정보가 있을 때만)
-      const evDate=new Date(e.date);
-      const hasTime=evDate.getHours()!==0||evDate.getMinutes()!==0;
-      const timeStr=hasTime?evDate.toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit',hour12:false}):'';
-      const linkAttrs=e.url?`onclick="window.open('${e.url.replace(/'/g,'&#39;')}','_blank','noopener');event.stopPropagation();" style="cursor:pointer"`:'';
-      return `<div ${linkAttrs} style="display:flex;gap:10px;padding:9px 0;border-bottom:1px solid var(--border);${e.url?'cursor:pointer':''}" ${e.url?`title="공식 사이트로 이동"`:''}>
-        <div style="width:3px;background:${typeColors[e.type]||'var(--text2)'};border-radius:2px;flex-shrink:0"></div>
-        <div style="flex:1;min-width:0">
-          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
-            <span style="font-weight:600;font-size:13px;color:var(--text)">${e.title}</span>
-            ${timeStr?`<span style="font-size:10.5px;font-family:'JetBrains Mono',monospace;color:var(--accent);background:var(--accent-soft);padding:1px 5px;border-radius:3px;font-weight:600">🕐 ${timeStr}</span>`:''}
-            ${e.url?`<span style="font-size:9px;color:var(--text3)">↗</span>`:''}
-          </div>
-          <div style="font-size:10.5px;color:var(--text2);margin-top:3px">${e.meta||''} <span style="color:${typeColors[e.type]}">${stars}</span></div>
-        </div>
-      </div>`;
-    }).join('')}
+  const canAlert=e.type!=='holiday'&&calHasTime(e)&&e.date>new Date();
+  return `<div class="cal-row cc-${cat}">
+    <div class="t">${calTime(e)||'종일'}</div>
+    <div class="b">
+      ${url?`<a class="n" href="${calEsc(url)}" target="_blank" rel="noopener">${calEsc(e.title)}</a>`:`<span class="n">${calEsc(e.title)}</span>`}
+      <div class="m"><span class="cal-tag">${EVT_CAT_LABELS[cat]}</span>${(e.imp||1)>=3?'<span class="cal-tag key">핵심</span>':''}${e.est?'<span class="cal-tag est">예상일</span>':''}${calEsc(meta)}</div>${res}
+    </div>
+    ${canAlert?`<button class="event-bell ${on?'on':''}" aria-pressed="${on}" aria-label="30분 전 알림" title="30분 전 알림 (앱이 열려 있을 때)" data-calbell="${calEsc(id)}">${ic('bell',16)}</button>`:''}
   </div>`;
+}
+
+function calDayPanel(ds,evs){
+  return `<div class="cal-panel"><div class="cal-panel-h">${calDayLabel(ds)} <span>${calRel(calDiff(ds))}${evs.length?` · ${evs.length}개`:''}</span></div>${
+    evs.length?[...evs].sort((a,b)=>a.date-b.date||calRank(b)-calRank(a)).map(calRow).join(''):`<div class="cal-none">${CAL_FILTER==='all'?'일정이 없는 날입니다.':'이 필터에 맞는 일정이 없습니다.'}</div>`}</div>`;
+}
+
+function showDayDetail(ds){
+  const el=$('cal-day-detail');if(!el||!ds)return;
+  el.innerHTML=calDayPanel(ds,applyCalFilter(CAL_DATA.filter(e=>localDateStr(e.date)===ds)));
+}
+
+document.addEventListener('click',ev=>{
+  const bell=ev.target.closest('[data-calbell]');
+  if(bell){toggleEventAlert(bell.dataset.calbell);return;}
+  const day=ev.target.closest('[data-calday]');
+  if(day)selectCalDay(day.dataset.calday);
+});
+
+// 알림 켠 일정: 시작 30분 전에 한 번 알림 (앱이 열려 있을 때만 동작)
+function checkEventAlerts(){
+  const now=Date.now(),keep=[];
+  for(const id of EVENT_ALERTS){
+    const i=id.indexOf('_'),t=+id.slice(0,i),title=id.slice(i+1);
+    if(t-now>30*60000){keep.push(id);continue;}
+    if(t<now-5*60000)continue;  // 지난 일정은 정리
+    const min=Math.max(0,Math.round((t-now)/60000)),msg=min?`${min}분 후 발표됩니다`:'지금 발표됩니다';
+    addToInbox({type:'event',title:`📅 ${title}`,body:msg});
+    toast(`📅 ${title} — ${msg}`,6000);
+    try{if('Notification'in window&&Notification.permission==='granted')new Notification(`📅 ${title}`,{body:msg});}catch(e){}
+  }
+  if(keep.length!==EVENT_ALERTS.length){EVENT_ALERTS=keep;saveEventAlerts();}
 }
 
 function setCalFilter(f){
   CAL_FILTER=f;
-  document.querySelectorAll('.cal-filter button').forEach(b=>b.classList.toggle('on',b.dataset.cal===f));
-  if(CAL_VIEW==='month')renderCalendarMonth();
-  else renderCalendar();
+  drawCalendar();
 }
 
 // 통합 필터 헬퍼 — getEventCategory 기준으로 일관되게 분류
-function applyCalFilter(data){
-  if(CAL_FILTER==='all')return data;
-  return data.filter(e=>{
-    const cat=getEventCategory(e);
-    return cat===CAL_FILTER;
-  });
+function applyCalFilter(data,f=CAL_FILTER){
+  if(f==='all')return data;
+  if(f==='key')return data.filter(e=>(e.imp||1)>=3);
+  return data.filter(e=>getEventCategory(e)===f);
 }
 function isCentralBank(e){
   const t=e.title||'';
-  return /FOMC|금통위|ECB|BOJ|중앙은행|기준금리|OPEC/.test(t);
+  return /FOMC|금통위|ECB|BOJ|중앙은행|기준금리|잭슨홀/.test(t);
 }
 function isKoreanEvent(e){
   const t=e.title||'',m=e.meta||'';
-  return /한국|KOSPI|KOSDAQ|BOK|금통위|005930|000660|373220|207940|005380|035420|035720/.test(t+m);
+  // '한국 22:30 발표'처럼 시각 안내에 쓰인 '한국'은 한국 일정이 아니다
+  const m2=m.replace(/한국\s*(새벽|오전|오후|밤)?\s*\d{1,2}:\d{2}/g,'');
+  return /한국|KOSPI|KOSDAQ|BOK|금통위|005930|000660|373220|207940|005380|035420|035720/.test(t+m2);
 }
 function isConference(e){
   const t=e.title||'';
-  return /CES|WWDC|GTC|I\/O|Build|주주총회|컨퍼런스|잭슨홀|Apple|NVIDIA|Google|Microsoft|이벤트|IPO|🚀/.test(t);
+  return /CES|WWDC|GTC|I\/O|Build|주주총회|컨퍼런스(?!보드)|잭슨홀|Apple|NVIDIA|Google|Microsoft|이벤트|IPO|🚀/.test(t);
 }
 function isWatchEvent(e){
   const m=e.meta||'';
@@ -11324,9 +11405,9 @@ const EVT_CAT_LABELS={
   earn:'실적',
   holiday:'휴장',
   fomc:'중앙은행',
-  conf:'기업행사',
+  conf:'기업 행사',
   kr:'한국',
-  watch:'관심',
+  watch:'관심·보유',
 };
 
 // 미국장 휴장일 2026
@@ -11355,6 +11436,7 @@ function computeUSMarketHolidays(year){
     let d=new Date(year,h.month,h.day);
     const dow=d.getDay();
     // 토요일 → 금요일로 / 일요일 → 월요일로
+    if(dow===6&&h.month===0)continue;  // NYSE: 신정이 토요일이면 대체 휴장 없음
     if(dow===6)d.setDate(d.getDate()-1);
     else if(dow===0)d.setDate(d.getDate()+1);
     holidays.push({date:d,title:h.title,type:'holiday',meta:'미국장 휴장',imp:1});
@@ -11383,7 +11465,7 @@ function computeUSMarketHolidays(year){
   holidays.push({date:thanksgiving,title:'추수감사절',type:'holiday',meta:'미국장 휴장',imp:1});
   // 블랙 프라이데이 (추수감사절 다음 날, 조기 마감)
   const blackFri=new Date(thanksgiving);blackFri.setDate(blackFri.getDate()+1);
-  holidays.push({date:blackFri,title:'블랙 프라이데이',type:'holiday',meta:'13:00 EST 조기 마감',imp:1});
+  holidays.push({date:blackFri,title:'블랙 프라이데이',type:'holiday',meta:'미국장 조기 마감 (현지 13:00)',imp:1});
 
   // Good Friday (부활절 2일 전) - 부활절 계산 (Anonymous Gregorian algorithm)
   const easter=computeEaster(year);
@@ -11392,13 +11474,13 @@ function computeUSMarketHolidays(year){
 
   // 독립기념일 전날 (7/3) 조기 마감
   const jul3=new Date(year,6,3);
-  if(jul3.getDay()>=1&&jul3.getDay()<=5){  // 평일일 때만
-    holidays.push({date:jul3,title:'독립기념일 전날 (조기 마감)',type:'holiday',meta:'13:00 EST 조기 마감',imp:1});
+  if(jul3.getDay()>=1&&jul3.getDay()<=4){  // 평일일 때만
+    holidays.push({date:jul3,title:'독립기념일 전날 (조기 마감)',type:'holiday',meta:'미국장 조기 마감 (현지 13:00)',imp:1});
   }
   // 크리스마스 이브 (12/24) 조기 마감
   const dec24=new Date(year,11,24);
-  if(dec24.getDay()>=1&&dec24.getDay()<=5){
-    holidays.push({date:dec24,title:'크리스마스 이브 (조기 마감)',type:'holiday',meta:'13:00 EST 조기 마감',imp:1});
+  if(dec24.getDay()>=1&&dec24.getDay()<=4){
+    holidays.push({date:dec24,title:'크리스마스 이브 (조기 마감)',type:'holiday',meta:'미국장 조기 마감 (현지 13:00)',imp:1});
   }
 
   return holidays;
@@ -11421,105 +11503,25 @@ function isAlertOn(eventId){return EVENT_ALERTS.includes(eventId);}
 function toggleEventAlert(eventId){
   if(isAlertOn(eventId))EVENT_ALERTS=EVENT_ALERTS.filter(id=>id!==eventId);
   else EVENT_ALERTS.push(eventId);
-  saveEventAlerts();renderCalendar();
+  saveEventAlerts();
+  if(isAlertOn(eventId)&&'Notification'in window&&Notification.permission==='default')Notification.requestPermission();
+  if(CAL_VIEW==='month')showDayDetail(CAL_SEL_DATE);else renderCalendar();
 }
 
-let CAL_SORT='date';
-
-function setCalSort(sort){
-  CAL_SORT=sort;
-  if($('cal-sort-date-btn'))$('cal-sort-date-btn').classList.toggle('on',sort==='date');
-  if($('cal-sort-imp-btn'))$('cal-sort-imp-btn').classList.toggle('on',sort==='importance');
-  renderCalendar();
+// 리스트: 오늘부터 CAL_LIST_DAYS일
+function calListScope(data){
+  const from=new Date();from.setHours(0,0,0,0);
+  const to=new Date(from);to.setDate(to.getDate()+CAL_LIST_DAYS);
+  return data.filter(e=>e.date>=from&&e.date<to);
 }
 
 function renderCalendar(){
-  const list=$('cal-list');
-  const filtered=applyCalFilter(CAL_DATA);
-  if(!filtered.length){list.innerHTML='<div class="empty">표시할 일정이 없습니다.</div>';return;}
-
-  if(CAL_SORT==='importance'){
-    // 중요도순: 미래 일정만, 중요도 → 날짜 순
-    const today=new Date();today.setHours(0,0,0,0);
-    const futureSorted=[...filtered]
-      .filter(e=>new Date(e.date)>=today)
-      .sort((a,b)=>(b.imp||0)-(a.imp||0)||a.date-b.date)
-      .slice(0,50);  // 상위 50개
-
-    list.innerHTML=`<div style="font-size:11px;color:var(--text2);margin-bottom:10px;text-align:center">중요도 ⭐⭐⭐ 순으로 정렬 (앞으로 50개)</div>`+
-      futureSorted.map(e=>{
-        const d=new Date(e.date);
-        const dStart=new Date(d);dStart.setHours(0,0,0,0);
-        const diff=Math.round((dStart-today)/(1000*60*60*24));
-        let label='';
-        if(diff===0)label='오늘';else if(diff===1)label='내일';else label=`${diff}일 후`;
-        const dateStr=`${d.getMonth()+1}/${d.getDate()} (${'일월화수목금토'[d.getDay()]}) · ${label}`;
-        const id=e.date.getTime()+'_'+e.title;
-        const on=isAlertOn(id);
-        const isHoliday=e.type==='holiday';
-        const itemStyle=isHoliday?'background:rgba(255,77,109,0.06);border-left:3px solid var(--down)':'';
-        const titleEmoji=isHoliday?'🔴 ':'';
-        // 시간 추출
-        const evDate2=new Date(e.date);
-        const hasTime=evDate2.getHours()!==0||evDate2.getMinutes()!==0;
-        const timeStr=hasTime?evDate2.toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit',hour12:false}):'';
-        const linkClick=e.url?`onclick="window.open('${e.url.replace(/'/g,'&#39;')}','_blank','noopener');event.stopPropagation();" style="cursor:pointer"`:'';
-        const cat=getEventCategory(e);
-        const badgeLabel=EVT_CAT_LABELS[cat]||'';
-        return `<div class="event-item" ${linkClick} style="${itemStyle};margin-bottom:6px;${e.url?'cursor:pointer':''}" ${e.url?'title="공식 사이트로 이동"':''}>
-          <div class="event-imp evt-${cat}"></div>
-          <div class="event-content">
-            <div class="event-title">${titleEmoji}${e.title} <span class="evt-badge b-${cat}">${badgeLabel}</span> <span class="event-stars" data-imp="${e.imp||1}">${'⭐'.repeat(e.imp||1)}</span>${timeStr?`<span style="font-size:10px;font-family:'JetBrains Mono',monospace;color:var(--accent);background:var(--accent-soft);padding:1px 5px;border-radius:3px;font-weight:600;margin-left:4px">🕐 ${timeStr}</span>`:''}${e.url?'<span style="font-size:9px;color:var(--text3);margin-left:3px">↗</span>':''}</div>
-            <div class="event-meta">${dateStr} · ${e.meta||''}</div>
-          </div>
-          ${isHoliday?'':`<button class="event-bell ${on?'on':''}" onclick="event.stopPropagation();toggleEventAlert('${id}')">${ic('bell',16)}</button>`}
-        </div>`;
-      }).join('');
-    return;
-  }
-
-  // 날짜별 그룹 (기존 방식)
+  const list=$('cal-list');if(!list)return;
   const byDate={};
-  filtered.forEach(e=>{
-    const k=localDateStr(new Date(e.date));
-    if(!byDate[k])byDate[k]=[];byDate[k].push(e);
-  });
-
-  list.innerHTML=Object.keys(byDate).sort().map(k=>{
-    const d=new Date(k);const today=new Date();today.setHours(0,0,0,0);
-    const dStart=new Date(d);dStart.setHours(0,0,0,0);
-    const diff=Math.round((dStart-today)/(1000*60*60*24));
-    let label='';
-    if(diff===0)label='오늘';else if(diff===1)label='내일';else if(diff<0)label=`${-diff}일 전`;else label=`${diff}일 후`;
-    const dateStr=`${d.getMonth()+1}월 ${d.getDate()}일 (${'일월화수목금토'[d.getDay()]}) · ${label}`;
-    // 각 날짜 안에서 중요도 높은 순으로 정렬
-    const dayEvents=[...byDate[k]].sort((a,b)=>(b.imp||0)-(a.imp||0));
-    return`<div class="event-day">
-      <div class="event-date">${dateStr}</div>
-      ${dayEvents.map(e=>{
-        const id=e.date.getTime()+'_'+e.title;
-        const on=isAlertOn(id);
-        const isHoliday=e.type==='holiday';
-        const itemStyle=isHoliday?'background:rgba(255,77,109,0.06);border-left:3px solid var(--down)':'';
-        const titleEmoji=isHoliday?'🔴 ':'';
-        // 시간 추출
-        const evDate3=new Date(e.date);
-        const hasTime=evDate3.getHours()!==0||evDate3.getMinutes()!==0;
-        const timeStr=hasTime?evDate3.toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit',hour12:false}):'';
-        const linkClick=e.url?`onclick="window.open('${e.url.replace(/'/g,'&#39;')}','_blank','noopener');event.stopPropagation();" style="cursor:pointer"`:'';
-        const cat=getEventCategory(e);
-        const badgeLabel=EVT_CAT_LABELS[cat]||'';
-        return`<div class="event-item" ${linkClick} style="${itemStyle};${e.url?'cursor:pointer':''}" ${e.url?'title="공식 사이트로 이동"':''}>
-          <div class="event-imp evt-${cat}"></div>
-          <div class="event-content">
-            <div class="event-title">${titleEmoji}${e.title} <span class="evt-badge b-${cat}">${badgeLabel}</span> <span class="event-stars" data-imp="${e.imp||1}">${'⭐'.repeat(e.imp||1)}</span>${timeStr?`<span style="font-size:10px;font-family:'JetBrains Mono',monospace;color:var(--accent);background:var(--accent-soft);padding:1px 5px;border-radius:3px;font-weight:600;margin-left:4px">🕐 ${timeStr}</span>`:''}${e.url?'<span style="font-size:9px;color:var(--text3);margin-left:3px">↗</span>':''}</div>
-            <div class="event-meta">${e.meta}</div>
-          </div>
-          ${isHoliday?'':`<button class="event-bell ${on?'on':''}" onclick="event.stopPropagation();toggleEventAlert('${id}')">${ic('bell',16)}</button>`}
-        </div>`;
-      }).join('')}
-    </div>`;
-  }).join('');
+  applyCalFilter(calListScope(CAL_DATA)).forEach(e=>{(byDate[localDateStr(e.date)]??=[]).push(e);});
+  const days=Object.keys(byDate).sort();
+  list.innerHTML=(days.length?days.map(ds=>calDayPanel(ds,byDate[ds])).join(''):`<div class="empty">앞으로 ${CAL_LIST_DAYS}일 동안 이 필터에 맞는 일정이 없습니다.</div>`)
+    +(CAL_LIST_DAYS<180?`<div style="text-align:center;margin:12px 0 30px"><button class="btn btn-sm" onclick="CAL_LIST_DAYS+=30;drawCalendar()">30일 더 보기</button></div>`:'');
 }
 
 // ── Init ──────────────────────────────────────────────
@@ -11948,6 +11950,7 @@ async function autoRefreshAssets(){
 }
 
 setInterval(checkAlerts,60000);
+setInterval(checkEventAlerts,60000);
 setInterval(checkAutoAlerts,5*60000);  // 5분마다 자동 알림 체크
 setInterval(()=>{
   // 5분마다 백그라운드 뉴스 fetch (영문 + 키워드 분류는 즉시, 새 뉴스 번역은 백그라운드)
