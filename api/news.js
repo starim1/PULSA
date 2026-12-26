@@ -1,5 +1,6 @@
 // 뉴스 API
 //   ?type=feed                         여러 매체 RSS를 모아 중복을 묶은 뉴스 목록
+//   ?type=breaking                    속보성 매체만 1분 단위로 확인한 핵심 소식
 //   ?type=enrich                       AI 번역·호재/악재·핵심 요약 (서버 전체에서 30분에 최대 1회)
 //   ?type=symbol&ticker=NVDA&name=엔비디아  종목 뉴스
 import { getCache } from '@vercel/functions';
@@ -10,6 +11,15 @@ const cacheGet = async k => { try { return await store().get(k); } catch { retur
 const cacheSet = async (k, v, ttl) => { try { await store().set(k, v, { ttl }); } catch {} };
 
 const gnews = q => `https://news.google.com/rss/search?q=${encodeURIComponent(q)}&hl=ko&gl=KR&ceid=KR:ko`;
+// 속보용: 갱신이 빠른 곳만 골라 가볍게 확인
+const FAST = [
+  { src: '연합뉴스', lang: 'ko', url: 'https://www.yna.co.kr/rss/economy.xml' },
+  { src: '연합뉴스', lang: 'ko', url: 'https://www.yna.co.kr/rss/market.xml' },
+  { src: 'CNBC', lang: 'en', url: 'https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=100003114' },
+  { src: 'MarketWatch', lang: 'en', url: 'https://feeds.content.dowjones.io/public/rss/mw_realtimeheadlines' },
+  { src: '연준(Fed)', lang: 'en', url: 'https://www.federalreserve.gov/feeds/press_monetary.xml' },
+  { lang: 'ko', google: true, url: gnews('속보 (뉴욕증시 OR 연준 OR 금리 OR 관세 OR 코스피) when:4h') },
+];
 const gnewsUS = q => `https://news.google.com/rss/search?q=${encodeURIComponent(q)}&hl=en-US&gl=US&ceid=US:en`;
 const cnbc = id => `https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=${id}`;
 const FEEDS = [
@@ -139,7 +149,7 @@ function diversify(sorted) {
 
 async function buildFeed() {
   const cached = await cacheGet('news:feed5');
-  if (cached && Date.now() - cached.at < 5 * MIN) return cached;
+  if (cached && Date.now() - cached.at < 3 * MIN) return cached;
   const results = await Promise.allSettled(FEEDS.map(fetchFeed));
   const sources = FEEDS.map((f, i) => ({ src: f.google ? 'Google 뉴스' : f.src, n: results[i].value?.length ?? 0, err: results[i].reason?.message }));
   const raw = results.flatMap(r => r.value || []).filter(n => Date.now() - n.t < 36 * HOUR);
@@ -158,6 +168,7 @@ export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   const { type = 'feed' } = req.query;
   if (type === 'symbol') return symbolNews(req, res);
+  if (type === 'breaking') return breakingNews(res);
   if (type !== 'feed' && type !== 'enrich') return res.status(400).json({ error: 'unknown type' });
 
   const feed = await buildFeed();
@@ -171,6 +182,38 @@ export default async function handler(req, res) {
   const digest = ai?.digest?.length && Date.now() - ai.at < 6 * HOUR ? { at: ai.at, lines: ai.digest } : null;
   res.setHeader('Cache-Control', type === 'enrich' ? 's-maxage=120' : 's-maxage=180, stale-while-revalidate=1800');
   return res.json({ at: feed.at, items, digest, sources: feed.sources, aiError: ai?.error });
+}
+
+// ─────────────── 속보 ───────────────
+// 시장 전체를 움직일 만한 사건
+const STRONG = /서킷브레이커|사이드카|거래정지|긴급 (회의|성명|조치)|기준금리.{0,12}(인하|인상|동결)|(금리|연준).{0,8}(인하|인상|동결) (결정|단행)|(증시|나스닥|S&P|다우|코스피|코스닥|유가|환율|국채금리).{0,12}(폭락|폭등|급락|급등)|디폴트|파산 (신청|보호)|선전포고|전면전|침공|관세.{0,10}(부과|발표|발효)|셧다운|\b(circuit breaker|trading halt(ed)?|emergency (rate|meeting)|(cuts?|raises?|hikes?|holds?) (interest )?rates|files for bankruptcy|declares war|invades|(stocks|Nasdaq|S&P 500|Dow|futures|oil).{0,14}(plunges?|crash(es)?|tumbles?|soars?|surges?)|government shutdown|tariffs? (on|take effect)|CPI|jobs report)\b/i;
+const FLASH = /^\W{0,2}(속보|긴급)\W|^breaking\b/i;
+
+function isBreaking(n) {
+  const age = Date.now() - n.t, outlets = n.others.length;
+  if (age > 4 * HOUR || HYPE.test(n.title)) return false;
+  if (n.src === '연준(Fed)') return /FOMC statement|federal funds|discount rate|emergency/i.test(n.title);
+  if (FLASH.test(n.title)) return (KEY.test(n.title) || STRONG.test(n.title) || topicOf(n.title) !== 'etc') && (TRUSTED.test(n.src) || outlets > 0);
+  return STRONG.test(n.title) && (outlets >= 2 || (outlets >= 1 && TRUSTED.test(n.src)));
+}
+
+async function breakingNews(res) {
+  const [fast, feed] = await Promise.all([Promise.allSettled(FAST.map(fetchFeed)), cacheGet('news:feed5')]);
+  // 넓게 모아 둔 목록과 합쳐 몇 개 매체가 다뤘는지 센다
+  const recent = (feed?.items || []).filter(n => Date.now() - n.t < 6 * HOUR)
+    .flatMap(n => [n, ...n.others.map(o => ({ ...n, src: o.src, url: o.url }))]);
+  const raw = [...fast.flatMap(r => r.value || []), ...recent].filter(n => Date.now() - n.t < 6 * HOUR);
+  const items = cluster(raw.map(({ others, score, ...n }) => n)).filter(isBreaking).map(n => ({ ...n, cat: topicOf(n.title), breaking: true })).slice(0, 5);
+
+  const tr = await cacheGet('news:bktr') || {};
+  const todo = items.filter(n => n.lang === 'en' && !tr[n.id]).slice(0, 3);
+  if (todo.length) {
+    await Promise.all(todo.map(async n => { const r = await freeTranslate(n.title); if (r.ko) tr[n.id] = r.ko; }));
+    await cacheSet('news:bktr', Object.fromEntries(Object.entries(tr).slice(-60)), 2 * 86400);
+  }
+  const ok = fast.some(r => r.status === 'fulfilled');
+  res.setHeader('Cache-Control', ok ? 's-maxage=60' : 'no-store');
+  return res.json({ at: Date.now(), items: items.map(n => tr[n.id] ? { ...n, ko: tr[n.id], mt: true } : n), checked: raw.length, sources: FAST.map((f, i) => (f.src || 'Google') + ':' + (fast[i].value?.length ?? fast[i].reason?.message)) });
 }
 
 // ─────────────── AI (번역 + 영향 판단 + 요약을 한 번에) ───────────────
