@@ -5418,7 +5418,13 @@ async function addWatch(){
   const tk=$('watch-tk').value.trim().toUpperCase();
   if(!tk||watchlist.find(w=>w.tk===tk)){toast(tk?'이미 추가됨':'티커 입력');return;}
   const group=$('watch-group-sel')?$('watch-group-sel').value:'';
-  watchlist.push({tk,price:null,change:null,verdict:null,lastVerdict:null,group:group||undefined});
+  // ⭐ PULSA 차별화: 추가 시점의 가격과 날짜를 저장해서 "추가 후 등락률" 표시
+  watchlist.push({
+    tk,price:null,change:null,verdict:null,lastVerdict:null,
+    group:group||undefined,
+    addedAt:Date.now(),
+    addedPrice:null,  // refreshWatch 첫 실행 때 채워짐
+  });
   saveWatchlist();renderWatchlist();renderWatchHome();
   $('watch-tk').value='';refreshWatch();
 }
@@ -5440,8 +5446,13 @@ async function toggleWatchCurrent(){
     watchlist.splice(idx,1);
     toast(`${tk} 관심종목에서 제거`);
   }else{
-    watchlist.push({tk,price:D.cp,change:D.dcp,verdict:D.verdict,lastVerdict:D.verdict.text});
-    toast(`${tk} 관심종목에 추가됨`);
+    // ⭐ PULSA 차별화: 추가 시점의 가격/날짜 기록
+    watchlist.push({
+      tk,price:D.cp,change:D.dcp,verdict:D.verdict,lastVerdict:D.verdict.text,
+      addedAt:Date.now(),
+      addedPrice:D.cp,
+    });
+    toast(`${tk} 관심종목에 추가됨 (추가가 ${fu(D.cp)})`);
   }
   saveWatchlist();renderWatchlist();renderWatchHome();updateStarButton();
 }
@@ -5472,6 +5483,11 @@ async function refreshWatch(){
       w.liveLabel=liveLabel;
       // 등락률: 전일 종가 대비 현재(시간외 포함) 가격
       w.change=pc?((livePrice-pc)/pc)*100:null;
+      // ⭐ 추가 후 등락률: addedPrice가 없으면 지금 가격으로 소급 저장 (legacy 종목)
+      if(w.addedPrice==null&&livePrice!=null){
+        w.addedPrice=livePrice;
+        if(!w.addedAt)w.addedAt=Date.now();
+      }
       const closes=r.indicators.quote[0].close.filter(v=>v!=null).map(v=>+v.toFixed(2));
       if(closes.length>=50){
         const ri=rsiCalc(closes);const mc=macdCalc(closes);
