@@ -47,7 +47,7 @@ const TOPICS = [
 ];
 const topicOf = t => TOPICS.find(([, re]) => re.test(t))?.[0] || 'etc';
 const KEY = /금리 (인하|인상|동결)|FOMC|연준|CPI|PCE|고용보고서|급락|폭락|급등|폭등|사상 최고|최고치|서킷브레이커|사이드카|파산|관세|셧다운|어닝 (쇼크|서프라이즈)|\b(Fed|plunges?|tumbles?|soars?|surges?|crash|record high|bankruptcy|tariffs?|inflation|recession)\b/i;
-const JUNK = /^\[?(부고|인사|포토|사진|운세|오늘의 운세|게시판|표)\]?|\[(부고|인사|포토|광고|신간)\]|운세|로또|무료 ?추천|급등주 추천|종목 추천방/;
+const JUNK = /^\[?(부고|인사|포토|사진|운세|오늘의 운세|게시판|표)\]?|\[(부고|인사|포토|광고|신간)\]|운세|로또|무료 ?추천|급등주 추천|종목 추천방|Stock Analysis:|Stock Price &|^Podcast|팟캐스트/i;
 
 const decode = s => s
   .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
@@ -116,10 +116,13 @@ const TRUSTED = /연합뉴스|연합인포맥스|한국경제|매일경제|서�
 const CRYPTO = /비트코인|이더리움|가상자산|암호화폐|코인|리플|\b(bitcoin|ether|crypto)\b/i;
 const HYPE = /[?？]\s*$|까\s*$|충격|경악|대박|기상천외|정말|떡상|몰빵|텐배거|You Should|Here'?s Why|Prediction:/i;
 
+// 회사 이름만 나오고 투자 얘기가 아닌 기사(영화·행사 등)를 가려낸다
+const MONEY = /주가|증시|주식|실적|매수|매도|투자|상승|하락|급등|급락|강세|약세|전망|목표가|시총|금리|물가|수출|규제|인수|합병|마감|\b(stocks?|shares?|markets?|earnings|revenue|sales|invest\w*|rall(y|ies)|chips?|AI|rates?|inflation|buy|sell|analysts?|forecast|deal|merger|acqui\w*|tariffs?|futures|bonds?|yields?|econom\w*)\b/i;
+
 const scoreOf = n => {
   const hours = (Date.now() - n.t) / HOUR;
-  return Math.min(n.others.length, 6) * 1.6 + (KEY.test(n.title) ? 3 : 0) + (n.cat === 'etc' ? -4 : { us: 2.5, tech: 2.5, earnings: 2.5, policy: 2, kr: -1 }[n.cat] ?? 0)
-    + (n.lang === 'en' ? 1 : 0)
+  return Math.min(n.others.length, n.cat === 'kr' ? 2 : 6) * 1.6 + (KEY.test(n.title) ? 3 : 0) + (n.cat === 'etc' ? -4 : { us: 2.5, tech: 2.5, earnings: 2.5, policy: 2, kr: -2 }[n.cat] ?? 0)
+    + (n.lang === 'en' ? 1 : 0) + (MONEY.test(n.title) ? 1 : -2)
     + (TRUSTED.test(n.src) ? 2.5 : -1.5) - (CRYPTO.test(n.title) ? 2 : 0) - (HYPE.test(n.title) ? 2 : 0) - hours * 0.2;
 };
 
@@ -135,7 +138,7 @@ function diversify(sorted) {
 }
 
 async function buildFeed() {
-  const cached = await cacheGet('news:feed4');
+  const cached = await cacheGet('news:feed5');
   if (cached && Date.now() - cached.at < 5 * MIN) return cached;
   const results = await Promise.allSettled(FEEDS.map(fetchFeed));
   const sources = FEEDS.map((f, i) => ({ src: f.google ? 'Google 뉴스' : f.src, n: results[i].value?.length ?? 0, err: results[i].reason?.message }));
@@ -147,7 +150,7 @@ async function buildFeed() {
     .sort((a, b) => b.score - a.score);
   const mixed = diversify(items).slice(0, 320);
   const feed = { at: Date.now(), items: mixed, sources };
-  await cacheSet('news:feed4', feed, 6 * 3600);
+  await cacheSet('news:feed5', feed, 6 * 3600);
   return feed;
 }
 
@@ -254,8 +257,7 @@ async function askAI(prompt) {
       if (text) return { text };
     } catch (e) { error = 'claude ' + e.message; }
   }
-  // 모델마다 무료 한도가 따로 있어 차례로 시도
-  for (const model of process.env.GEMINI_API_KEY ? ['gemini-2.5-flash-lite', 'gemini-2.5-flash'] : []) {
+  for (const model of process.env.GEMINI_API_KEY ? ['gemini-2.5-flash-lite'] : []) {
     try {
       const d = await post(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, { 'x-goog-api-key': process.env.GEMINI_API_KEY },
         { contents: [{ parts: [{ text: prompt }] }], generationConfig: { temperature: 0.2, maxOutputTokens: 8192, responseMimeType: 'application/json' } });
