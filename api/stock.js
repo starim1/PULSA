@@ -1,3 +1,5 @@
+// Yahoo chart primary, with Twelve Data quote fallback for critical price data
+// (used by home screen fetchIdx which only needs current price + previous close)
 export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   const { symbol, range = '1y', interval = '1d' } = req.query;
@@ -12,16 +14,18 @@ export default async function handler(req, res) {
     'Referer': 'https://finance.yahoo.com',
   };
 
-  // 1) Chart API (캔들 데이터)
+  // 1) Chart API (candles)
   const chartUrls = [
     `https://query1.finance.yahoo.com/v8/finance/chart/${sym}?interval=${interval}&range=${range}`,
     `https://query2.finance.yahoo.com/v8/finance/chart/${sym}?interval=${interval}&range=${range}`,
   ];
 
   let chartData = null;
+  let lastYahooStatus = 0;
   for (const url of chartUrls) {
     try {
       const r = await fetch(url, { headers });
+      lastYahooStatus = r.status;
       if (!r.ok) continue;
       const data = await r.json();
       if (data?.chart?.result?.[0]) {
@@ -31,19 +35,61 @@ export default async function handler(req, res) {
     } catch (e) { continue; }
   }
 
-  if (!chartData) return res.status(502).json({ error: 'fetch failed' });
+  // 2) If Yahoo failed AND we only need a price (short range), try Twelve Data
+  if (!chartData && process.env.TWELVE_DATA_KEY && (range === '1d' || range === '5d')) {
+    try {
+      // Twelve Data supports indices like ^GSPC via SPX, ^IXIC via NDX, etc.
+      // Direct passthrough first — Twelve Data accepts many Yahoo-style symbols too
+      const tdSym = tdSymbolMap(symbol);
+      const tdUrl = `https://api.twelvedata.com/quote?symbol=${encodeURIComponent(tdSym)}&apikey=${process.env.TWELVE_DATA_KEY}`;
+      const r = await fetch(tdUrl);
+      if (r.ok) {
+        const q = await r.json();
+        if (q && q.close && !q.code) {
+          // Build minimal chart-like response
+          const price = parseFloat(q.close);
+          const pc = parseFloat(q.previous_close);
+          chartData = {
+            chart: {
+              result: [{
+                meta: {
+                  symbol: symbol,
+                  regularMarketPrice: price,
+                  chartPreviousClose: pc,
+                  previousClose: pc,
+                  marketState: q.is_market_open ? 'REGULAR' : 'CLOSED',
+                  fiftyTwoWeekHigh: q.fifty_two_week?.high ? parseFloat(q.fifty_two_week.high) : null,
+                  fiftyTwoWeekLow: q.fifty_two_week?.low ? parseFloat(q.fifty_two_week.low) : null,
+                  regularMarketVolume: q.volume ? parseInt(q.volume) : null,
+                  _source: 'twelve-data-fallback',
+                },
+                indicators: { quote: [{ close: [price], open: [price], high: [price], low: [price], volume: [q.volume ? parseInt(q.volume) : 0] }] },
+                timestamp: [Math.floor(Date.now()/1000)],
+              }]
+            }
+          };
+        }
+      }
+    } catch (e) { /* swallow */ }
+  }
+
+  if (!chartData) {
+    return res.status(502).json({
+      error: 'fetch failed',
+      yahooStatus: lastYahooStatus,
+      hint: lastYahooStatus === 502 ? 'Yahoo rate-limited this Vercel IP. Will recover automatically.' : undefined,
+    });
+  }
 
   const meta = chartData.chart.result[0].meta;
-  // 시간외 보강은 1d/5d 짧은 range에서만 시도 (장기 차트는 등락만 알아도 충분)
-  // 그리고 chart에 이미 marketState나 시간외가 있으면 스킵 (rate limit 보호)
   const shouldEnrich = (range === '1d' || range === '5d') &&
     (!meta.marketState || (meta.postMarketPrice == null && meta.preMarketPrice == null));
 
   if (shouldEnrich) {
-    // v7/quote 단일 시도 (rate limit 보호를 위해 v10 제거)
+    // v7/quote single attempt — best-effort, don't block
     try {
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 1500);  // 짧게
+      const timeoutId = setTimeout(() => controller.abort(), 1500);
       try {
         const r = await fetch(
           `https://query1.finance.yahoo.com/v7/finance/quote?symbols=${sym}`,
@@ -68,4 +114,24 @@ export default async function handler(req, res) {
   }
 
   return res.json(chartData);
+}
+
+// Yahoo ^SYMBOL → Twelve Data equivalent
+function tdSymbolMap(ySym) {
+  const map = {
+    '^GSPC': 'SPX',       // S&P 500
+    '^IXIC': 'IXIC',      // NASDAQ Composite
+    '^DJI': 'DJI',        // Dow Jones
+    '^RUT': 'RUT',        // Russell 2000
+    '^VIX': 'VIX',        // Volatility
+    'GC=F': 'XAU/USD',    // Gold
+    'CL=F': 'CL',         // Crude Oil
+    'SI=F': 'XAG/USD',    // Silver
+    'KRW=X': 'USD/KRW',
+    'EURUSD=X': 'EUR/USD',
+    'JPY=X': 'USD/JPY',
+    'BTC-USD': 'BTC/USD',
+    'ETH-USD': 'ETH/USD',
+  };
+  return map[ySym] || ySym;
 }
