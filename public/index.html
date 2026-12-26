@@ -5514,7 +5514,10 @@ ${text}`;
       body:JSON.stringify({prompt,search:false,mode:'full'}),
     });
     const data=await r.json();
-    if(!r.ok)throw new Error(data?.error||'AI 응답 실패');
+    if(!r.ok){
+      const detail=data?.attempts?Array.isArray(data.attempts)?JSON.stringify(data.attempts).slice(0,250):'':'';
+      throw new Error((data?.error||'AI 응답 실패')+(detail?' · '+detail:''));
+    }
     let aiText=data?.content?.[0]?.text||data?.text||'';
     // JSON 추출 (코드블록 제거)
     aiText=aiText.replace(/```json\s*/g,'').replace(/```\s*$/g,'').trim();

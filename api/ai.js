@@ -10,7 +10,7 @@ const CLAUDE_MODELS = {
 };
 
 const GEMINI_MODELS = {
-  full: 'gemini-2.5-flash',
+  full: 'gemini-2.5-flash-lite',       // 알려진 작동 모델 (안전)
   short: 'gemini-2.5-flash-lite',
   translate: 'gemini-2.5-flash-lite',
 };
@@ -85,6 +85,8 @@ export default async function handler(req, res) {
       errors.push({ provider: 'gemini', ...geminiResult.error });
     }
 
+    // 모든 provider 실패 — 로그 남기고 자세한 정보 반환
+    console.error('[ai.js] All providers failed', JSON.stringify(errors));
     return res.status(503).json({
       error: 'AI 서비스 일시 과부하. 잠시 후 다시 시도해주세요.',
       attempts: errors,
