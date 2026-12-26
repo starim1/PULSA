@@ -7311,12 +7311,7 @@ async function runAISimulator(){
     if(cached){
       const {text,time}=JSON.parse(cached);
       if(Date.now()-time<12*60*60*1000){
-        let html=text
-          .replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>')
-          .replace(/\n\n/g,'</p><p style="margin-top:10px">')
-          .replace(/^- /gm,'• ')
-          .replace(/\n/g,'<br>');
-        out.innerHTML='<p>'+html+'</p>';
+        out.innerHTML=(typeof renderMarkdown==='function')?renderMarkdown(text):('<p>'+text.replace(/\n/g,'<br>')+'</p>');
         return;
       }
     }
@@ -7393,12 +7388,7 @@ ${JSON.stringify(sampledData)}
       btn.disabled=false;
       return;
     }
-    let html=txt
-      .replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>')
-      .replace(/\n\n/g,'</p><p style="margin-top:10px">')
-      .replace(/^- /gm,'• ')
-      .replace(/\n/g,'<br>');
-    out.innerHTML='<p>'+html+'</p>';
+    out.innerHTML=(typeof renderMarkdown==='function')?renderMarkdown(txt):('<p>'+txt.replace(/\n/g,'<br>')+'</p>');
     // 결과 캐시 저장
     try{localStorage.setItem(cacheKey,JSON.stringify({text:txt,time:Date.now()}));}catch(e){}
     btn.disabled=false;
@@ -9259,21 +9249,23 @@ ${validUserPrices.length?`**💼 내 종목 변화**\n위 사용자 종목 중 �
 
 function renderMorningBrief(txt){
   const wrap=$('morning-brief-wrap');
-  let html=txt
-    .replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>')
-    .replace(/\n\n/g,'</p><p style="margin-top:10px">')
-    .replace(/^- /gm,'• ')
-    .replace(/\n/g,'<br>');
-  wrap.innerHTML=`<div class="card" style="background:linear-gradient(135deg,rgba(74,158,255,0.08) 0%,rgba(16,208,144,0.08) 100%);border-color:rgba(74,158,255,0.25);position:relative">
-    <button onclick="dismissMorningBrief()" style="position:absolute;top:10px;right:10px;background:transparent;border:none;color:var(--text3);cursor:pointer;font-size:14px;padding:4px;width:24px;height:24px;border-radius:6px;display:inline-flex;align-items:center;justify-content:center" title="오늘 닫기">${ic('x',14)}</button>
-    <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px">
-      <span style="font-size:22px">☀️</span>
-      <div>
-        <strong style="font-size:13.5px;color:var(--text)">오늘의 아침 브리핑</strong>
-        <div style="font-size:10.5px;color:var(--text2)">${new Date().toLocaleDateString('ko-KR',{month:'long',day:'numeric',weekday:'long'})}</div>
+  // 통합된 renderMarkdown 사용 (풍부한 포맷팅 + 안전한 HTML)
+  const html=(typeof renderMarkdown==='function')?renderMarkdown(txt):
+    txt.replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>').replace(/\n\n/g,'<br><br>').replace(/\n/g,'<br>');
+  // Winter Edition: 겨울 테마 아이콘 + 그라데이션 강화
+  const hour=new Date().getHours();
+  const timeEmoji=hour<6?'🌙':hour<10?'☀️':hour<18?'📊':'🌆';
+  wrap.innerHTML=`<div class="card" style="background:linear-gradient(135deg,rgba(74,158,255,0.1) 0%,rgba(184,218,255,0.08) 50%,rgba(16,208,144,0.08) 100%);border:1px solid rgba(184,218,255,0.3);position:relative;box-shadow:0 4px 20px rgba(74,158,255,0.1)">
+    <button onclick="dismissMorningBrief()" style="position:absolute;top:10px;right:10px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.08);color:var(--text3);cursor:pointer;font-size:14px;padding:4px;width:26px;height:26px;border-radius:6px;display:inline-flex;align-items:center;justify-content:center" title="오늘 닫기">${ic('x',14)}</button>
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid rgba(255,255,255,0.06)">
+      <span style="font-size:26px;filter:drop-shadow(0 0 8px rgba(255,220,100,0.3))">${timeEmoji}</span>
+      <div style="flex:1">
+        <strong style="font-size:14px;color:var(--text);letter-spacing:-0.01em">오늘의 아침 브리핑</strong>
+        <div style="font-size:10.5px;color:var(--text2);margin-top:2px">${new Date().toLocaleDateString('ko-KR',{month:'long',day:'numeric',weekday:'long'})} <span style="color:var(--text3)">· PULSA AI</span></div>
       </div>
+      <span style="font-size:18px;opacity:0.7">❄️</span>
     </div>
-    <div style="font-size:13px;line-height:1.7;color:var(--text)"><p>${html}</p></div>
+    <div style="font-size:13px;line-height:1.75;color:var(--text)">${html}</div>
   </div>`;
 }
 
