@@ -2770,7 +2770,8 @@ function parseYahoo(tk,data){
     return(d.getMonth()+1)+'/'+(d.getDate());
   });
   const cp=meta.regularMarketPrice||cl[cl.length-1];
-  const pc=meta.chartPreviousClose||cl[cl.length-2];
+  // 일봉에서 chartPreviousClose는 '기간 시작 전' 종가라 전일 대비가 아니다 → 직전 봉 사용
+  const pc=(['1mo','3mo','6mo','1y'].includes(CURRENT_RANGE)?cl[cl.length-2]:meta.chartPreviousClose)||cl[cl.length-2];
   // 시간외 (프리/포스트 마켓) 가격
   const preMarketPrice=meta.preMarketPrice||null;
   const preMarketChange=meta.preMarketChange||null;
@@ -2798,7 +2799,7 @@ function parseYahoo(tk,data){
 
 // ── 현재가 묶음 조회 ──
 // 같은 순간에 요청된 종목을 모아 한 번에 받는다. 실패하면 마지막 정상값을 돌려준다.
-const Q_KEY='quotes_v1',Q_FRESH=50000,Q_STALE=15*60000;
+const Q_KEY='quotes_v1',Q_FRESH=50000,Q_STALE=25*60000;
 let QUOTES={};try{QUOTES=JSON.parse(localStorage.getItem(Q_KEY)||'{}');}catch(e){}
 const Q_TRIED={};      // 종목별 마지막 시도 시각 (실패한 종목을 연달아 다시 부르지 않기 위함)
 const Q_PENDING={};    // 진행 중인 요청
