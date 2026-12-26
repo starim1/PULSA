@@ -1850,6 +1850,11 @@ body.has-notch .topbar{
         <button data-ntab="latest" onclick="setNewsTab('latest')">최신</button>
         <button data-ntab="mine" onclick="setNewsTab('mine')">내 종목</button>
       </div>
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;font-size:12px;color:var(--text2)" id="news-origin-wrap">매체
+        <div class="news-cat-filter" id="news-origin" style="margin:0;padding:0">
+          <button data-origin="all" onclick="setNewsOrigin('all')">전체</button><button data-origin="en" onclick="setNewsOrigin('en')">해외</button><button data-origin="ko" onclick="setNewsOrigin('ko')">국내</button>
+        </div>
+      </div>
       <div class="news-cat-filter" id="news-topics"></div>
       <div id="news-feed"><div class="ltxt">로딩 중...</div></div>
       <div style="text-align:center;margin:12px 0 30px"><button class="btn btn-sm" id="news-more" onclick="NEWS_SHOWN+=20;renderAllNews()" style="display:none">더 보기</button></div>
@@ -9184,6 +9189,8 @@ let NEWS_ALL=[];          // 중요도순
 let NEWS_DIGEST=null,NEWS_AT=0,NEWS_AI_ERROR='';
 let NEWS_TAB='top',NEWS_FILTER='all',NEWS_SHOWN=20;
 let NEWS_MINE=null,NEWS_MINE_AT=0;
+let NEWS_ORIGIN='all';try{NEWS_ORIGIN=localStorage.getItem('news_origin')||'all';}catch(e){}
+function setNewsOrigin(o){NEWS_ORIGIN=o;NEWS_SHOWN=20;try{localStorage.setItem('news_origin',o);}catch(e){}renderAllNews();}
 const NEWS_TOPICS={us:'미국 증시',kr:'국내 증시',policy:'금리·경제',tech:'기술·AI',earnings:'실적',commodity:'원자재·코인',world:'국제',etc:'기타'};
 const NEWS_BREAKING_KEYWORDS=/급락|폭락|급등|폭등|서킷브레이커|사이드카|거래정지|파산|전쟁|침공|긴급|금리 (인하|인상)|\b(crash|plunges?|bankruptcy|halted|emergency|invasion)\b/i;
 try{const c=JSON.parse(localStorage.getItem('news_v2')||'null');if(c){NEWS_ALL=c.items;NEWS_DIGEST=c.digest;NEWS_AT=c.at;}}catch(e){}
@@ -9244,6 +9251,8 @@ async function loadMyNews(){
 // ── 화면 ──
 const newsAgo=t=>{const m=Math.max(0,Math.floor((Date.now()-t)/60000));return m<1?'방금':m<60?`${m}분 전`:m<1440?`${Math.floor(m/60)}시간 전`:`${Math.floor(m/1440)}일 전`;};
 const newsUrl=u=>/^https?:\/\//.test(u||'')?calEsc(u):'#';
+// 본문을 한국어로 여는 구글 번역 링크 (중간 주소를 거치는 기사는 번역기가 열지 못해 제외)
+const newsKoLink=n=>/^https?:\/\/(news\.google|finnhub\.io)/.test(n.url)?'':`<a href="https://translate.google.com/translate?sl=en&tl=ko&u=${encodeURIComponent(n.url)}" target="_blank" rel="noopener" data-news="${calEsc(n.url)}" style="color:var(--blue);text-decoration:none">한국어로 읽기</a>`;
 function newsRow(n,lead=false,readSet=getReadNewsSet()){
   const sent=n.sent==='positive'?'<span class="up">호재</span>':n.sent==='negative'?'<span class="down">악재</span>':'';
   const img=/^https:/.test(n.img||'')?`<img class="nw-img" src="${calEsc(n.img)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">`:'';
@@ -9251,7 +9260,7 @@ function newsRow(n,lead=false,readSet=getReadNewsSet()){
   return `<article class="nw-row ${lead?'lead':''} ${readSet.has(n.url)?'read':''}">
     <div class="nw-b">
       <a class="nw-t" href="${newsUrl(n.url)}" target="_blank" rel="noopener" data-news="${calEsc(n.url)}" ${n.ko?`title="${calEsc(n.title)}"`:''}>${calEsc(n.ko||n.title)}</a>
-      <div class="nw-m">${n.tk?`<b>${calEsc(newsNameOf(n.tk))}</b>`:`<span class="nw-cat nt-${n.cat in NEWS_TOPICS?n.cat:'etc'}">${NEWS_TOPICS[n.cat]||'기타'}</span>`}${sent}<span>${calEsc(n.src)}</span><span>${newsAgo(n.t)}</span>${n.lang==='en'&&!n.ko?'<span>영문</span>':''}${o.length?`<button aria-expanded="false" data-newsmore>외 ${o.length}개 매체</button>`:''}</div>
+      <div class="nw-m">${n.tk?`<b>${calEsc(newsNameOf(n.tk))}</b>`:`<span class="nw-cat nt-${n.cat in NEWS_TOPICS?n.cat:'etc'}">${NEWS_TOPICS[n.cat]||'기타'}</span>`}${sent}<span>${calEsc(n.src)}</span><span>${newsAgo(n.t)}</span>${n.lang==='en'?(n.mt?'<span>자동 번역</span>':n.ko?'':'<span>영문</span>')+newsKoLink(n):''}${o.length?`<button aria-expanded="false" data-newsmore>외 ${o.length}개 매체</button>`:''}</div>
       ${o.length?`<div class="nw-o" hidden>${o.map(x=>`<a href="${newsUrl(x.url)}" target="_blank" rel="noopener">${calEsc(x.src)}</a>`).join('')}</div>`:''}
     </div>${img}
   </article>`;
@@ -9277,7 +9286,9 @@ function renderAllNews(){
     NEWS_MINE_AT=Date.now();loadMyNews();
     if(!NEWS_MINE){$('news-topics').innerHTML='';$('news-more').style.display='none';return;}
   }
-  const base=mine?NEWS_MINE:NEWS_TAB==='latest'?[...NEWS_ALL].sort((a,b)=>b.t-a.t):NEWS_ALL;
+  document.querySelectorAll('#news-origin button').forEach(b=>{const on=b.dataset.origin===NEWS_ORIGIN;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on);});
+  const all=mine?NEWS_MINE:NEWS_TAB==='latest'?[...NEWS_ALL].sort((a,b)=>b.t-a.t):NEWS_ALL;
+  const base=NEWS_ORIGIN==='all'?all:all.filter(n=>n.lang===NEWS_ORIGIN);
   const count={};base.forEach(n=>{count[n.cat]=(count[n.cat]||0)+1;});
   if(NEWS_FILTER!=='all'&&!count[NEWS_FILTER])NEWS_FILTER='all';
   $('news-topics').innerHTML=mine?'':[['all','전체'],...Object.entries(NEWS_TOPICS).filter(([k])=>count[k])].map(([k,l])=>`<button class="${NEWS_FILTER===k?'on':''}" aria-pressed="${NEWS_FILTER===k}" onclick="setNewsCat('${k}')">${l}</button>`).join('');
