@@ -3,14 +3,14 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no">
-<title>Pulsa</title>
+<title>PULSA</title>
 <link rel="manifest" href="/manifest.json">
 <meta name="theme-color" content="#0a1628">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Pulsa">
-<link rel="apple-touch-icon" href="/icon.svg?v=2">
-<link rel="icon" type="image/svg+xml" href="/icon.svg?v=2">
+<meta name="apple-mobile-web-app-title" content="PULSA">
+<link rel="apple-touch-icon" href="/icon.svg?v=3">
+<link rel="icon" type="image/svg+xml" href="/icon.svg?v=3">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -151,6 +151,40 @@ body::before{
 @keyframes draw-arrow{to{stroke-dashoffset:0;}}
 @keyframes draw-arrow-head{to{stroke-dashoffset:0;}}
 @keyframes fade-in-grid{to{opacity:0.55;}}
+
+/* ❄️ Winter Edition touches */
+.winter-snow{
+  display:inline-block;margin-left:5px;
+  font-size:0.75em;color:#b8daff;
+  text-shadow:0 0 6px rgba(184,218,255,0.7);
+  animation:snow-spin 8s linear infinite;
+  vertical-align:top;position:relative;top:-2px;
+}
+@keyframes snow-spin{from{transform:rotate(0);} to{transform:rotate(360deg);}}
+
+.splash-snow{
+  display:inline-block;margin-left:8px;
+  font-size:0.6em;color:#b8daff;
+  text-shadow:0 0 10px rgba(184,218,255,0.8);
+  animation:snow-spin 6s linear infinite;
+  vertical-align:top;position:relative;top:6px;
+}
+.snow-layer{
+  position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:1;
+}
+.snowf{
+  position:absolute;top:-30px;color:rgba(255,255,255,0.75);
+  font-size:14px;animation:snow-fall linear infinite;
+  text-shadow:0 0 4px rgba(184,218,255,0.6);
+}
+.snowf:nth-child(odd){font-size:11px;color:rgba(200,225,255,0.65);}
+.snowf:nth-child(3n){font-size:16px;}
+@keyframes snow-fall{
+  0%{transform:translateY(-10vh) translateX(0) rotate(0);opacity:0;}
+  10%{opacity:0.9;}
+  90%{opacity:0.9;}
+  100%{transform:translateY(110vh) translateX(40px) rotate(360deg);opacity:0;}
+}
 
 /* App container */
 .app{
@@ -1069,8 +1103,17 @@ body.has-notch .topbar{
             stroke-linecap="round" stroke-linejoin="round"/>
     </svg>
   </div>
-  <div class="splash-name">PULSA</div>
-  <div class="splash-tag">Market Pulse · Real Time</div>
+  <div class="splash-name">PULSA<span class="splash-snow">❄</span></div>
+  <div class="splash-tag">Winter Edition · Market Pulse</div>
+  <!-- Falling snow (decorative) -->
+  <div class="snow-layer" aria-hidden="true">
+    <span class="snowf" style="left:8%;animation-delay:0s;animation-duration:9s">❄</span>
+    <span class="snowf" style="left:22%;animation-delay:2s;animation-duration:11s">❅</span>
+    <span class="snowf" style="left:38%;animation-delay:4s;animation-duration:10s">❄</span>
+    <span class="snowf" style="left:54%;animation-delay:1s;animation-duration:12s">❅</span>
+    <span class="snowf" style="left:70%;animation-delay:3s;animation-duration:9.5s">❄</span>
+    <span class="snowf" style="left:86%;animation-delay:5s;animation-duration:10.5s">❅</span>
+  </div>
   <div class="splash-bar"></div>
 </div>
 
@@ -1091,7 +1134,7 @@ body.has-notch .topbar{
                 fill="none" stroke="#22e8a8" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
         </svg>
       </div>
-      <span class="brand-text" onclick="navTo('home')" style="cursor:pointer">PULSA</span>
+      <span class="brand-text" onclick="navTo('home')" style="cursor:pointer">PULSA<span class="winter-snow" title="겨울 ❄️">❄</span></span>
       <span class="mkt-status" id="mkt-status">—</span><span class="kr-mini" id="kr-mini" title="한국장" onclick="showMarketDetailModal()" style="display:none">🇰🇷</span>
     </div>
     <div style="display:flex;align-items:center;gap:8px">
@@ -1718,6 +1761,9 @@ body.has-notch .topbar{
         <div class="ig"><label>수량</label><input type="number" id="assets-sh" placeholder="10" min="0" style="width:90px" onkeydown="if(event.key==='Enter'){event.preventDefault();$('assets-avg').focus();}"></div>
         <div class="ig"><label id="assets-avg-label">평단가 ($)</label><input type="number" id="assets-avg" placeholder="120" step="0.01" min="0" style="width:110px" onkeydown="if(event.key==='Enter'){event.preventDefault();addAsset();}"></div>
         <button class="btn btn-p btn-icon" data-icon="plus" data-icon-size="14" onclick="addAsset()"><span class="ico"></span>추가</button>
+        <button class="btn btn-icon" onclick="openBulkAddModal()" style="background:rgba(184,218,255,0.12);border:1px solid rgba(184,218,255,0.3);color:#b8daff;font-weight:600" title="여러 종목 한 번에 추가 (AI 파싱)">
+          <span style="margin-right:4px">📝</span>일괄 추가
+        </button>
       </div>
       <div id="assets-loading" class="ltxt" style="display:none">가격 업데이트 중...</div>
     </div>
@@ -5389,6 +5435,175 @@ async function addAsset(){
   savePF();renderAssets();
   $('assets-tk').value='';$('assets-sh').value='';$('assets-avg').value='';
   updateAssetCurrencyLabel('');  // 라벨 초기화
+}
+
+// ─── 일괄 추가 (AI 파싱) ───
+let BULK_PARSED = [];  // 파싱 결과 임시 저장
+
+function openBulkAddModal(){
+  let modal=$('bulk-add-modal');
+  if(!modal){
+    modal=document.createElement('div');
+    modal.id='bulk-add-modal';
+    modal.className='modal-overlay';
+    modal.onclick=e=>{if(e.target===modal)modal.classList.remove('on');};
+    modal.innerHTML=`
+      <div class="modal-card" style="max-width:560px;max-height:85vh;display:flex;flex-direction:column">
+        <div class="modal-header">
+          <h3 style="margin:0">📝 종목 일괄 추가</h3>
+          <button onclick="$('bulk-add-modal').classList.remove('on')" class="btn-icon" title="닫기">
+            <span data-icon="x" data-icon-size="18" class="ico"></span>
+          </button>
+        </div>
+        <div class="modal-body" style="padding:14px;overflow-y:auto">
+          <div style="font-size:12px;color:var(--text2);margin-bottom:10px;line-height:1.6">
+            여러 종목을 한 번에 입력하세요. AI가 자동으로 파싱합니다.<br>
+            <span style="color:var(--text3);font-size:11px">예시: "NVDA 10주 120달러", "삼성전자 50주 70000원", "TSLA 5 240"</span>
+          </div>
+          <textarea id="bulk-add-input" placeholder="NVDA 10주 120달러
+삼성전자 50주 70000원
+TSLA 5 240
+QQQ 20주 평균 395
+..." style="width:100%;min-height:160px;background:var(--bg3);border:1px solid var(--border);color:var(--text);padding:10px;border-radius:8px;font-family:'JetBrains Mono',monospace;font-size:13px;resize:vertical"></textarea>
+          <div style="display:flex;gap:8px;margin-top:10px">
+            <button class="btn btn-p" onclick="parseBulkAddText()" style="flex:1" id="bulk-parse-btn">
+              ✨ AI로 파싱
+            </button>
+            <button class="btn" onclick="$('bulk-add-input').value=''" style="background:var(--bg3)">초기화</button>
+          </div>
+          <div id="bulk-add-preview" style="margin-top:14px"></div>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(modal);
+    if(typeof applyIcons==='function')applyIcons(modal);
+  }
+  $('bulk-add-input').value='';
+  $('bulk-add-preview').innerHTML='';
+  BULK_PARSED=[];
+  modal.classList.add('on');
+}
+
+async function parseBulkAddText(){
+  const text=$('bulk-add-input').value.trim();
+  if(!text){toast('텍스트를 입력하세요');return;}
+  const btn=$('bulk-parse-btn');
+  const preview=$('bulk-add-preview');
+  btn.disabled=true;btn.textContent='🔎 파싱 중...';
+  preview.innerHTML='<div class="ltxt">AI가 분석하고 있습니다...</div>';
+
+  const prompt=`다음 사용자 입력에서 주식 보유 종목을 추출해서 JSON 배열로만 반환하세요.
+각 항목은 {"ticker": "티커", "shares": 수량, "avgPrice": 평단가, "currency": "USD" 또는 "KRW", "name": "회사명(한국어 선호)"} 형식입니다.
+
+규칙:
+- 한국 종목은 6자리 코드 뒤에 .KS 또는 .KQ 붙입니다 (예: 삼성전자 → 005930.KS, 셀트리온 → 068270.KS)
+- 미국 종목은 티커만 (예: NVDA, AAPL)
+- "원"/"KRW" 또는 한국 종목명이면 currency: "KRW"
+- "달러"/"$"/"USD" 또는 미국 티커면 currency: "USD"
+- 가격은 숫자만 (콤마 제거)
+- 수량 또는 평단가가 명확하지 않으면 그 항목은 건너뜁니다
+- 다른 설명 없이 JSON 배열만 반환
+
+사용자 입력:
+${text}`;
+
+  try{
+    const r=await fetch('/api/ai',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({prompt,search:false,mode:'full'}),
+    });
+    const data=await r.json();
+    if(!r.ok)throw new Error(data?.error||'AI 응답 실패');
+    let aiText=data?.content?.[0]?.text||data?.text||'';
+    // JSON 추출 (코드블록 제거)
+    aiText=aiText.replace(/```json\s*/g,'').replace(/```\s*$/g,'').trim();
+    // 첫 [ 부터 마지막 ] 까지
+    const start=aiText.indexOf('[');
+    const end=aiText.lastIndexOf(']');
+    if(start<0||end<0)throw new Error('JSON 형식 인식 실패');
+    const jsonStr=aiText.substring(start,end+1);
+    const parsed=JSON.parse(jsonStr);
+    if(!Array.isArray(parsed)||parsed.length===0)throw new Error('파싱된 항목 없음');
+    BULK_PARSED=parsed.filter(p=>p.ticker&&p.shares>0&&p.avgPrice>0);
+    renderBulkPreview();
+  }catch(e){
+    preview.innerHTML=`<div style="color:var(--down);padding:10px;background:rgba(255,77,109,0.1);border-radius:8px;font-size:12px">❌ 파싱 실패: ${e.message}<br><br>직접 입력 폼으로 하나씩 추가해주세요.</div>`;
+  }finally{
+    btn.disabled=false;btn.textContent='✨ AI로 파싱';
+  }
+}
+
+function renderBulkPreview(){
+  const preview=$('bulk-add-preview');
+  if(BULK_PARSED.length===0){
+    preview.innerHTML='<div class="ltxt">추출된 항목이 없습니다.</div>';
+    return;
+  }
+  const rows=BULK_PARSED.map((p,i)=>{
+    const sym=p.currency==='KRW'?'₩':'$';
+    const name=p.name||p.ticker;
+    return `<tr>
+      <td style="padding:6px 4px"><input type="checkbox" id="bulk-chk-${i}" checked style="width:16px;height:16px;accent-color:var(--accent)"></td>
+      <td style="padding:6px 4px;font-family:'JetBrains Mono',monospace;font-size:12px;font-weight:600">${p.ticker}</td>
+      <td style="padding:6px 4px;font-size:12px;color:var(--text2)">${name}</td>
+      <td style="padding:6px 4px;font-family:'JetBrains Mono',monospace;font-size:12px;text-align:right">${p.shares}주</td>
+      <td style="padding:6px 4px;font-family:'JetBrains Mono',monospace;font-size:12px;text-align:right">${sym}${Number(p.avgPrice).toLocaleString()}</td>
+    </tr>`;
+  }).join('');
+  preview.innerHTML=`
+    <div style="font-size:12px;color:var(--text2);margin-bottom:8px">
+      ✅ ${BULK_PARSED.length}개 종목 파싱됨. 체크된 항목만 추가됩니다.
+    </div>
+    <div style="max-height:300px;overflow-y:auto;border:1px solid var(--border);border-radius:8px">
+      <table style="width:100%;border-collapse:collapse;font-size:13px">
+        <thead style="position:sticky;top:0;background:var(--bg3)">
+          <tr>
+            <th style="padding:8px 4px;font-size:11px;color:var(--text2);width:30px"></th>
+            <th style="padding:8px 4px;font-size:11px;color:var(--text2);text-align:left">티커</th>
+            <th style="padding:8px 4px;font-size:11px;color:var(--text2);text-align:left">종목명</th>
+            <th style="padding:8px 4px;font-size:11px;color:var(--text2);text-align:right">수량</th>
+            <th style="padding:8px 4px;font-size:11px;color:var(--text2);text-align:right">평단가</th>
+          </tr>
+        </thead>
+        <tbody>${rows}</tbody>
+      </table>
+    </div>
+    <div style="display:flex;gap:8px;margin-top:12px">
+      <button class="btn btn-p" onclick="confirmBulkAdd()" style="flex:1;font-weight:600">
+        ➕ 선택 항목 모두 추가
+      </button>
+      <button class="btn" onclick="$('bulk-add-preview').innerHTML='';BULK_PARSED=[]" style="background:var(--bg3)">취소</button>
+    </div>
+  `;
+}
+
+async function confirmBulkAdd(){
+  const selected=BULK_PARSED.filter((_,i)=>$(`bulk-chk-${i}`)?.checked);
+  if(selected.length===0){toast('선택된 항목이 없습니다');return;}
+  let added=0,skipped=0;
+  for(const p of selected){
+    const tk=p.ticker.toUpperCase();
+    const existing=portfolio.findIndex(s=>s.tk===tk);
+    if(existing>=0){
+      // 기존 있음 — 평단가 가중평균
+      const old=portfolio[existing];
+      const totalSh=old.sh+p.shares;
+      const newAvg=(old.sh*old.avg+p.shares*p.avgPrice)/totalSh;
+      portfolio[existing]={...old,sh:totalSh,avg:newAvg,currency:p.currency};
+    }else{
+      portfolio.push({tk,sh:p.shares,avg:p.avgPrice,price:null,sector:null,currency:p.currency,name:p.name||null});
+    }
+    added++;
+  }
+  savePF();renderAssets();
+  $('bulk-add-modal').classList.remove('on');
+  toast(`✅ ${added}개 종목 추가됨. 가격 업데이트 중...`);
+  // 백그라운드로 가격/섹터 업데이트
+  for(const p of selected){
+    try{await fetchAssetExtras(p.ticker.toUpperCase());}catch(e){}
+  }
+  savePF();renderAssets();
 }
 
 async function fetchAssetExtras(tk){
@@ -9436,13 +9651,13 @@ async function refreshCalendar(){
 async function loadCalendar(){
   if($('cal-list'))$('cal-list').innerHTML='<div class="ltxt">로딩 중...</div>';
 
-  // 캐시: 24시간 (하루 1회 자동 최신화)
-  const cacheKey='cal_cache_v4';  // v4: 실적 결과 자동 표시 (epsActual)
+  // 캐시: 6시간 (하루 4회 자동 최신화 — 실적 발표 시간대를 더 자주 반영)
+  const cacheKey='cal_cache_v5';  // v5: 매출 서프라이즈 + TTL 6h
   try{
     const cached=localStorage.getItem(cacheKey);
     if(cached){
       const {data,time}=JSON.parse(cached);
-      if(Date.now()-time<24*60*60*1000){
+      if(Date.now()-time<6*60*60*1000){
         // Date 객체 복원
         CAL_DATA=data.map(e=>({...e,date:new Date(e.date)}));
         if(CAL_VIEW==='month')renderCalendarMonth();
@@ -9521,23 +9736,36 @@ async function loadCalendar(){
           dateObj=new Date(yy,mm-1,dd);
           timeNote='시간 미정';
         }
-        // 실적 발표 결과 자동 표시 (Finnhub epsActual 필드)
+        // 실적 발표 결과 자동 표시 (Finnhub epsActual + revenueActual)
         const hasActual=e.epsActual!=null&&e.epsActual!==undefined;
         let titlePrefix='';
         let metaParts=[];
         if(hasActual){
-          // 발표 완료
+          // 발표 완료 — EPS + 매출 양쪽 비교
           const actual=Number(e.epsActual).toFixed(2);
           const estimate=e.epsEstimate?Number(e.epsEstimate).toFixed(2):null;
           let beatMiss='';
           if(estimate){
             const diff=((Number(e.epsActual)-Number(e.epsEstimate))/Math.abs(Number(e.epsEstimate)))*100;
-            if(diff>0)beatMiss=` · 어닝 비트 +${diff.toFixed(1)}%`;
-            else if(diff<0)beatMiss=` · 어닝 미스 ${diff.toFixed(1)}%`;
-            else beatMiss=' · 예상치 부합';
+            if(diff>0)beatMiss=` · 📈 EPS 비트 +${diff.toFixed(1)}%`;
+            else if(diff<0)beatMiss=` · 📉 EPS 미스 ${diff.toFixed(1)}%`;
+            else beatMiss=' · EPS 부합';
+          }
+          // 매출 서프라이즈
+          let revPart='';
+          if(e.revenueActual!=null){
+            const fmtRev=(v)=>v>=1e9?`$${(v/1e9).toFixed(2)}B`:v>=1e6?`$${(v/1e6).toFixed(1)}M`:`$${v.toLocaleString()}`;
+            const revStr=fmtRev(e.revenueActual);
+            if(e.revenueEstimate!=null){
+              const revDiff=((e.revenueActual-e.revenueEstimate)/Math.abs(e.revenueEstimate))*100;
+              const revSign=revDiff>=0?'+':'';
+              revPart=` · 매출 ${revStr} (${revSign}${revDiff.toFixed(1)}%)`;
+            }else{
+              revPart=` · 매출 ${revStr}`;
+            }
           }
           titlePrefix='✅ ';
-          metaParts.push(`${tag} · 발표 완료 · 실제 EPS $${actual}${estimate?` (예상 $${estimate})`:''}${beatMiss}`);
+          metaParts.push(`${tag} · 발표 완료 · 실제 EPS $${actual}${estimate?` (예상 $${estimate})`:''}${beatMiss}${revPart}`);
         }else{
           const epsNote=e.epsEstimate?` · 예상 EPS $${Number(e.epsEstimate).toFixed(2)}`:'';
           metaParts.push(`${tag} · ${timeNote}${epsNote}`);
