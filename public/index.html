@@ -1269,6 +1269,7 @@ body.has-notch .topbar{
   <!-- HOME SCREEN -->
   <div class="screen on" id="screen-home">
     <div class="main">
+      <div data-breaking></div>
       <div class="sec-title"><span class="sec-icon" data-icon="chart"></span>주요 지수</div>
       <div class="indices-grid" id="indices-grid"><div class="ltxt" style="grid-column:1/-1">로딩 중...</div></div>
 
@@ -1279,7 +1280,6 @@ body.has-notch .topbar{
       <div class="sector-grid" id="sector-grid"></div>
 
       <!-- 아침 브리핑 (한국 시간 아침 7시 이후, 하루 1회) -->
-      <div data-breaking></div>
       <div id="morning-brief-wrap" style="display:none;margin-bottom:18px"></div>
 
       <div class="sec-title"><span class="sec-icon" data-icon="star"></span>내 관심종목 <button class="btn btn-sm" onclick="navTo('analysis');stab('watch')" style="margin-left:auto">관리</button></div>
@@ -9341,6 +9341,7 @@ function markNewsRead(url){
 
 // ── 속보: 1분마다 확인, 홈·뉴스 맨 위에 강조 + 새 소식만 알림 ──
 let NEWS_BREAKING=[];
+const brkTitle=n=>(n.ko||n.title).replace(/^[\[(<【]?\s*속보\s*[\])>】:]?\s*/,'');
 const brkGrams=t=>{const c=t.toLowerCase().replace(/[^\p{L}\p{N}]/gu,''),g=new Set();for(let i=0;i<c.length-1;i++)g.add(c.slice(i,i+2));return g;};
 function sameStory(a,b){const x=brkGrams(a),y=brkGrams(b);let k=0;x.forEach(v=>{if(y.has(v))k++;});return 2*k/(x.size+y.size||1)>0.42;}
 async function checkBreaking(){
@@ -9353,7 +9354,7 @@ async function checkBreaking(){
   const fresh=NEWS_BREAKING.filter(n=>!seen.some(t=>sameStory(t,n.title)));
   if(!fresh.length)return;
   for(const n of fresh.slice(0,2)){
-    const ttl=n.ko||n.title;
+    const ttl=brkTitle(n);
     addToInbox({type:'breaking',title:`🔥 속보: ${calEsc(ttl.slice(0,80))}`,body:`${calEsc(n.src)}${n.others.length?` 외 ${n.others.length}개 매체`:''} · ${newsAgo(n.t)}`,url:n.url});
     if(Date.now()-n.t<60*60000){toast(`속보 · ${ttl}`,7000);notifyUser('PULSA 속보',ttl,n.url);}
   }
@@ -9362,7 +9363,7 @@ async function checkBreaking(){
 function renderBreaking(){
   const read=getReadNewsSet();
   const html=NEWS_BREAKING.length?`<section class="nw-brk" aria-label="속보">${NEWS_BREAKING.slice(0,3).map(n=>`<article class="nw-row-brk ${read.has(n.url)?'read':''}">
-    <a class="nw-t" href="${newsUrl(n.url)}" target="_blank" rel="noopener" data-news="${calEsc(n.url)}"><span class="flag">속보</span>${calEsc((n.ko||n.title).replace(/^\W{0,2}속보\W{0,2}\s*/,''))}</a>
+    <a class="nw-t" href="${newsUrl(n.url)}" target="_blank" rel="noopener" data-news="${calEsc(n.url)}"><span class="flag">속보</span>${calEsc(brkTitle(n))}</a>
     <div class="nw-m"><span>${calEsc(n.src)}${n.others.length?` 외 ${n.others.length}개 매체`:''}</span><span>${newsAgo(n.t)}</span>${n.lang==='en'?newsKoLink(n):''}</div></article>`).join('')}</section>`:'';
   document.querySelectorAll('[data-breaking]').forEach(el=>{el.innerHTML=html;});
 }
