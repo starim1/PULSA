@@ -105,10 +105,17 @@ body::before{
   50%{opacity:0.8;transform:scale(1.05);}
 }
 .splash-name{
-  font-size:38px;font-weight:800;letter-spacing:-0.02em;
-  margin-top:28px;
-  background:linear-gradient(135deg,#10d090 0%,#22e8a8 50%,#ffffff 100%);
+  font-size:42px;font-weight:800;letter-spacing:-0.02em;
+  margin-top:28px;position:relative;display:inline-block;
+  background:linear-gradient(135deg,#e8f4ff 0%,#b8daff 25%,#89b8ff 50%,#b8daff 75%,#ffffff 100%);
+  background-size:200% 200%;
   -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;
+  filter:drop-shadow(0 0 12px rgba(184,218,255,0.35));
+  animation:ice-shimmer 4s ease-in-out infinite;
+}
+@keyframes ice-shimmer{
+  0%,100%{background-position:0% 50%;}
+  50%{background-position:100% 50%;}
 }
 .splash-tag{
   font-size:11px;color:#9aa4b8;margin-top:6px;letter-spacing:0.18em;
@@ -172,13 +179,20 @@ body::before{
 .snow-layer{
   position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:1;
 }
+.snow-layer.home-only{
+  /* 홈 화면 외에는 숨김. JS가 screen 전환 시 toggle */
+  display:none;z-index:0;
+}
+.snow-layer.home-only.active{display:block;}
 .snowf{
   position:absolute;top:-30px;color:rgba(255,255,255,0.75);
   font-size:14px;animation:snow-fall linear infinite;
   text-shadow:0 0 4px rgba(184,218,255,0.6);
 }
-.snowf:nth-child(odd){font-size:11px;color:rgba(200,225,255,0.65);}
+.snowf:nth-child(odd){font-size:11px;color:rgba(200,225,255,0.55);}
 .snowf:nth-child(3n){font-size:16px;}
+/* 홈 전용 레이어는 조금 더 은은하게 (글 가독성 유지) */
+.snow-layer.home-only .snowf{opacity:0.55;}
 @keyframes snow-fall{
   0%{transform:translateY(-10vh) translateX(0) rotate(0);opacity:0;}
   10%{opacity:0.9;}
@@ -226,12 +240,25 @@ body.has-notch .topbar{
   padding-top:max(60px, calc(env(safe-area-inset-top,0px) + 14px));
 }
 .tb-title{display:flex;align-items:center;gap:10px;font-weight:700;font-size:17px;letter-spacing:-0.02em;}
+.tb-title .brand-text{
+  background:linear-gradient(135deg,#ffffff 0%,#d4e9ff 40%,#a8caff 70%,#ffffff 100%);
+  background-size:200% 200%;
+  -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;
+  filter:drop-shadow(0 0 4px rgba(184,218,255,0.5));
+  animation:ice-shimmer 5s ease-in-out infinite;
+}
 .tb-mark{
   width:30px;height:30px;border-radius:8px;
   background:linear-gradient(135deg,#0d2340 0%,#1a3a5c 100%);
   display:flex;align-items:center;justify-content:center;
-  box-shadow:0 4px 12px rgba(16,208,144,0.2);
-  flex-shrink:0;
+  box-shadow:0 4px 12px rgba(184,218,255,0.25), inset 0 1px 0 rgba(255,255,255,0.1);
+  flex-shrink:0;position:relative;
+}
+.tb-mark::before{
+  /* Snow cap on top-left of mark */
+  content:'';position:absolute;top:-2px;left:-2px;width:10px;height:5px;
+  background:radial-gradient(ellipse at bottom,#ffffff 0%,rgba(255,255,255,0.5) 60%,transparent 100%);
+  border-radius:50%;pointer-events:none;opacity:0.9;
 }
 .tb-mark svg{width:80%;height:80%;}
 .tb-time{font-size:11px;color:var(--text2);font-family:'JetBrains Mono',monospace;}
@@ -1117,6 +1144,17 @@ body.has-notch .topbar{
   <div class="splash-bar"></div>
 </div>
 
+<!-- 홈 화면 겨울 눈 레이어 (은은하게) -->
+<div class="snow-layer home-only" id="home-snow" aria-hidden="true">
+  <span class="snowf" style="left:5%;animation-delay:0s;animation-duration:14s">❄</span>
+  <span class="snowf" style="left:15%;animation-delay:3s;animation-duration:17s">❅</span>
+  <span class="snowf" style="left:28%;animation-delay:6s;animation-duration:15s">❄</span>
+  <span class="snowf" style="left:42%;animation-delay:1s;animation-duration:18s">❅</span>
+  <span class="snowf" style="left:58%;animation-delay:8s;animation-duration:16s">❄</span>
+  <span class="snowf" style="left:72%;animation-delay:4s;animation-duration:14.5s">❅</span>
+  <span class="snowf" style="left:88%;animation-delay:10s;animation-duration:17.5s">❄</span>
+</div>
+
 <div class="notif" id="notif"></div>
 
 <div class="app">
@@ -1520,10 +1558,23 @@ body.has-notch .topbar{
               <input type="text" id="ct4" value="" placeholder="종목 4 (선택)" style="text-transform:uppercase;flex:1;min-width:90px">
               <button class="btn btn-p" onclick="doCompare()">비교</button>
             </div>
+            <!-- 기간 선택 토글 -->
+            <div style="display:flex;gap:4px;margin-bottom:10px;flex-wrap:wrap" id="cmp-range-toggle">
+              <button class="rng-btn" data-cmp-range="1mo" onclick="setCmpRange('1mo')">1달</button>
+              <button class="rng-btn" data-cmp-range="3mo" onclick="setCmpRange('3mo')">3달</button>
+              <button class="rng-btn" data-cmp-range="6mo" onclick="setCmpRange('6mo')">6달</button>
+              <button class="rng-btn on" data-cmp-range="1y" onclick="setCmpRange('1y')">1년</button>
+              <button class="rng-btn" data-cmp-range="2y" onclick="setCmpRange('2y')">2년</button>
+              <button class="rng-btn" data-cmp-range="5y" onclick="setCmpRange('5y')">5년</button>
+            </div>
             <div id="cmp-l" class="ltxt" style="display:none">로딩 중...</div>
             <div id="cmp-b" style="display:none">
               <div class="leg" id="cmp-legend"></div>
-              <div class="cw" style="height:220px;margin-bottom:12px"><canvas id="cmpc"></canvas></div>
+              <div class="cw" style="height:240px;margin-bottom:12px"><canvas id="cmpc"></canvas></div>
+              <!-- 상세 지표 비교 테이블 -->
+              <div id="cmp-metrics" style="margin-bottom:12px"></div>
+              <!-- 상관관계 카드 -->
+              <div id="cmp-corr" style="margin-bottom:12px"></div>
               <div class="cmp-cards" id="cmp-cards"></div>
             </div>
           </div>
@@ -2443,6 +2494,9 @@ function navTo(name){
   if(name==='calendar')loadCalendar();
   if(name==='assets')loadAssets();
   if(name==='picks')loadPicks();
+  // Winter Edition: 홈 화면에만 눈 레이어 활성화
+  const homeSnow=$('home-snow');
+  if(homeSnow)homeSnow.classList.toggle('active',name==='home');
   window.scrollTo(0,0);
 }
 
@@ -5087,6 +5141,86 @@ ${targetText}
   $('ail').style.display='none';$('aib').disabled=false;
 }
 
+// 종목 비교 — 선택된 기간 (기본 1y)
+let CMP_RANGE='1y';
+function setCmpRange(r){
+  CMP_RANGE=r;
+  document.querySelectorAll('#cmp-range-toggle .rng-btn').forEach(b=>{
+    b.classList.toggle('on',b.dataset.cmpRange===r);
+  });
+  if($('cmp-b').style.display!=='none')doCompare();  // 이미 비교 중이면 새 기간으로 즉시 재계산
+}
+
+// 기간별 라벨 (수익률 표기용)
+function cmpRangeLabel(r){
+  return {'1mo':'1개월','3mo':'3개월','6mo':'6개월','1y':'1년','2y':'2년','5y':'5년'}[r]||r;
+}
+
+// 재무/분석 데이터 보강 (Finnhub metric + FMP ratios 통합)
+async function fetchCmpExtras(tk){
+  // 한국 종목은 Finnhub/FMP 지원 제한 → 건너뛰기
+  if(isKRTicker(tk))return {};
+  const out={};
+  try{
+    const metric=await fetch(`/api/finnhub?symbol=${tk}&type=metric`).then(r=>r.ok?r.json():null).catch(()=>null);
+    const m=metric?.metric||{};
+    if(m.peInclExtraTTM!=null)out.pe=m.peInclExtraTTM;
+    else if(m.peNormalizedAnnual!=null)out.pe=m.peNormalizedAnnual;
+    if(m.pbAnnual!=null)out.pb=m.pbAnnual;
+    if(m.dividendYieldIndicatedAnnual!=null)out.divYield=m.dividendYieldIndicatedAnnual;
+    if(m.beta!=null)out.beta=m.beta;
+    if(m.epsInclExtraItemsTTM!=null)out.eps=m.epsInclExtraItemsTTM;
+    if(m.roeTTM!=null)out.roe=m.roeTTM;
+    if(m.roaTTM!=null)out.roa=m.roaTTM;
+    if(m.netProfitMarginTTM!=null)out.netMargin=m.netProfitMarginTTM;
+    if(m.revenueGrowthTTMYoy!=null)out.revGrowth=m.revenueGrowthTTMYoy;
+  }catch(e){}
+  try{
+    const target=await fetch(`/api/finnhub?symbol=${tk}&type=target`).then(r=>r.ok?r.json():null).catch(()=>null);
+    if(target?.targetMean)out.target=target.targetMean;
+  }catch(e){}
+  return out;
+}
+
+// 로그 수익률 → 상관계수 계산
+function pearsonCorr(a,b){
+  const n=Math.min(a.length,b.length);
+  if(n<3)return null;
+  let sumA=0,sumB=0;
+  for(let i=0;i<n;i++){sumA+=a[i];sumB+=b[i];}
+  const avgA=sumA/n,avgB=sumB/n;
+  let numer=0,denomA=0,denomB=0;
+  for(let i=0;i<n;i++){
+    const dA=a[i]-avgA,dB=b[i]-avgB;
+    numer+=dA*dB;denomA+=dA*dA;denomB+=dB*dB;
+  }
+  const denom=Math.sqrt(denomA*denomB);
+  return denom?numer/denom:null;
+}
+
+// 연환산 변동성(σ) 계산
+function annualVolatility(cl){
+  if(cl.length<2)return null;
+  const rets=[];
+  for(let i=1;i<cl.length;i++)rets.push(Math.log(cl[i]/cl[i-1]));
+  const avg=rets.reduce((a,b)=>a+b,0)/rets.length;
+  const variance=rets.reduce((s,r)=>s+(r-avg)*(r-avg),0)/rets.length;
+  const daily=Math.sqrt(variance);
+  // 일간 → 연환산 (√252)
+  return daily*Math.sqrt(252)*100;
+}
+
+// 최대 낙폭 (Maximum Drawdown)
+function maxDrawdown(cl){
+  let peak=cl[0],maxDD=0;
+  for(const p of cl){
+    if(p>peak)peak=p;
+    const dd=(p-peak)/peak*100;
+    if(dd<maxDD)maxDD=dd;
+  }
+  return maxDD;
+}
+
 async function doCompare(){
   // 입력된 티커 수집 (최대 4개, 빈 칸 제외, resolveTicker 적용)
   const inputs=['ct1','ct2','ct3','ct4'].map(id=>$(id).value.trim()).filter(Boolean);
@@ -5096,15 +5230,19 @@ async function doCompare(){
   tickers.forEach((tk,i)=>{if($('ct'+(i+1)))$('ct'+(i+1)).value=tk;});
   for(let i=tickers.length;i<4;i++){if($('ct'+(i+1)))$('ct'+(i+1)).value='';}
 
-  $('cmp-l').style.display='block';$('cmp-b').style.display='none';
+  $('cmp-l').style.display='block';$('cmp-l').textContent='로딩 중...';$('cmp-b').style.display='none';
   if(CH.cmp){CH.cmp.destroy();CH.cmp=null;}
 
   const colors=['#4a9eff','#D85A30','#26d782','#f5b53d'];
   try{
-    const oldR=CURRENT_RANGE;CURRENT_RANGE='1y';
-    const datas=await Promise.all(tickers.map(t=>fetchStock(t).catch(e=>null)));
+    const oldR=CURRENT_RANGE;CURRENT_RANGE=CMP_RANGE;
+    // 가격 데이터 + 재무 보강 동시 호출
+    const [datas,extras]=await Promise.all([
+      Promise.all(tickers.map(t=>fetchStock(t).catch(e=>null))),
+      Promise.all(tickers.map(t=>fetchCmpExtras(t).catch(e=>({})))),
+    ]);
     CURRENT_RANGE=oldR;
-    const validResults=datas.map((d,i)=>({d,tk:tickers[i],color:colors[i]})).filter(r=>r.d&&r.d.cl&&r.d.cl.length>0);
+    const validResults=datas.map((d,i)=>({d,tk:tickers[i],color:colors[i],x:extras[i]||{}})).filter(r=>r.d&&r.d.cl&&r.d.cl.length>0);
     if(validResults.length<2){
       $('cmp-l').textContent='⚠️ 유효한 종목이 부족합니다';
       return;
@@ -5120,9 +5258,10 @@ async function doCompare(){
       return {label:r.tk,data:norm,borderColor:r.color,borderWidth:2,pointRadius:0,fill:false};
     });
     // 범례
+    const rangeLbl=cmpRangeLabel(CMP_RANGE);
     $('cmp-legend').innerHTML=validResults.map(r=>
-      `<span class="ld"><span class="ldot" style="background:${r.color}"></span><span>${r.tk}</span></span>`
-    ).join('');
+      `<span class="ld"><span class="ldot" style="background:${r.color}"></span><span>${getDisplayName(r.tk,r.d.meta?.shortName)||r.tk}</span></span>`
+    ).join('')+`<span style="margin-left:10px;font-size:10px;color:var(--text3)">기간: ${rangeLbl} · 시작점 100 정규화</span>`;
 
     if(CH.cmp){CH.cmp.destroy();CH.cmp=null;}
     const txt2=getComputedStyle(document.documentElement).getPropertyValue('--text2');
@@ -5131,7 +5270,11 @@ async function doCompare(){
       data:{labels,datasets},
       options:{
         responsive:true,maintainAspectRatio:false,
-        plugins:{legend:{display:false}},
+        plugins:{
+          legend:{display:false},
+          tooltip:{mode:'index',intersect:false,callbacks:{label:(c)=>`${c.dataset.label}: ${c.parsed.y.toFixed(2)} (${(c.parsed.y-100).toFixed(2)}%)`}},
+        },
+        interaction:{mode:'index',intersect:false},
         scales:{
           x:{grid:{display:false},ticks:{maxTicksLimit:8,font:{size:10},color:txt2,autoSkip:true}},
           y:{grid:{color:'rgba(150,150,170,.08)'},ticks:{font:{size:10},color:txt2}}
@@ -5139,16 +5282,113 @@ async function doCompare(){
       }
     });
 
-    // 카드 (수익률 + 정보)
-    $('cmp-cards').innerHTML=validResults.map(r=>{
-      const cl=r.d.cl;
+    // ─── 상세 지표 비교 테이블 ───
+    const sliced=validResults.map(r=>r.d.cl.slice(-minL));
+    const metrics=validResults.map((r,i)=>{
+      const cl=sliced[i];
       const ret=(cl[cl.length-1]-cl[0])/cl[0]*100;
+      const vol=annualVolatility(cl);
+      const mdd=maxDrawdown(cl);
+      const x=r.x||{};
+      return {r,ret,vol,mdd,x};
+    });
+    // 최고 성과 하이라이트
+    const bestRetIdx=metrics.reduce((best,m,i)=>m.ret>metrics[best].ret?i:best,0);
+    const lowestVolIdx=metrics.reduce((best,m,i)=>(m.vol!=null&&(metrics[best].vol==null||m.vol<metrics[best].vol))?i:best,0);
+    const smallestMddIdx=metrics.reduce((best,m,i)=>m.mdd>metrics[best].mdd?i:best,0);
+    const metricRow=(label,cells,fmt,highlightIdx,unit='')=>{
+      const vals=cells.map((v,i)=>{
+        if(v==null||!isFinite(v))return `<td style="padding:6px 4px;color:var(--text3);text-align:right">—</td>`;
+        const displayVal=fmt(v)+unit;
+        const isHl=highlightIdx!=null&&i===highlightIdx;
+        const cellStyle=isHl?'font-weight:700;color:var(--up)':'';
+        return `<td style="padding:6px 4px;text-align:right;${cellStyle}">${displayVal}</td>`;
+      }).join('');
+      return `<tr><th style="padding:6px 4px;text-align:left;font-size:11px;color:var(--text2);font-weight:500">${label}</th>${vals}</tr>`;
+    };
+    $('cmp-metrics').innerHTML=`
+      <div style="background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:10px;margin-bottom:8px">
+        <div style="font-size:11px;color:var(--text2);font-weight:600;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:8px">📊 상세 지표 비교 (${rangeLbl})</div>
+        <div style="overflow-x:auto">
+          <table style="width:100%;border-collapse:collapse;font-size:12px;font-family:'JetBrains Mono',monospace">
+            <thead>
+              <tr>
+                <th style="padding:6px 4px;text-align:left"></th>
+                ${metrics.map(m=>`<th style="padding:6px 4px;text-align:right;color:${m.r.color};font-size:12px">${m.r.tk}</th>`).join('')}
+              </tr>
+            </thead>
+            <tbody>
+              ${metricRow(`${rangeLbl} 수익률`,metrics.map(m=>m.ret),v=>(v>=0?'+':'')+v.toFixed(2),bestRetIdx,'%')}
+              ${metricRow('연환산 변동성',metrics.map(m=>m.vol),v=>v.toFixed(1),lowestVolIdx,'%')}
+              ${metricRow('최대 낙폭',metrics.map(m=>m.mdd),v=>v.toFixed(1),smallestMddIdx,'%')}
+              ${metricRow('현재가',metrics.map(m=>m.r.d.cp),v=>isKRTicker(metrics[0].r.tk)?('₩'+Math.round(v).toLocaleString()):('$'+v.toFixed(2)),null)}
+              ${metricRow('52주 최고',metrics.map(m=>m.r.d.meta?.fiftyTwoWeekHigh),v=>'$'+v.toFixed(2),null)}
+              ${metricRow('시가총액',metrics.map(m=>m.r.d.meta?.marketCap),v=>fk(v),null)}
+              ${metricRow('P/E',metrics.map(m=>m.x.pe),v=>v.toFixed(1),null)}
+              ${metricRow('P/B',metrics.map(m=>m.x.pb),v=>v.toFixed(2),null)}
+              ${metricRow('EPS (TTM)',metrics.map(m=>m.x.eps),v=>'$'+v.toFixed(2),null)}
+              ${metricRow('배당률',metrics.map(m=>m.x.divYield),v=>v.toFixed(2),null,'%')}
+              ${metricRow('베타',metrics.map(m=>m.x.beta),v=>v.toFixed(2),null)}
+              ${metricRow('ROE',metrics.map(m=>m.x.roe),v=>v.toFixed(1),null,'%')}
+              ${metricRow('순이익률',metrics.map(m=>m.x.netMargin),v=>v.toFixed(1),null,'%')}
+              ${metricRow('매출성장 YoY',metrics.map(m=>m.x.revGrowth),v=>(v>=0?'+':'')+v.toFixed(1),null,'%')}
+              ${metricRow('목표가(평균)',metrics.map(m=>m.x.target),v=>'$'+v.toFixed(2),null)}
+            </tbody>
+          </table>
+        </div>
+        <div style="font-size:9.5px;color:var(--text3);margin-top:8px">초록: 가장 좋은 값 · 변동성/낙폭은 낮을수록 좋음</div>
+      </div>
+    `;
+
+    // ─── 상관관계 매트릭스 (2개 이상 모두) ───
+    if(validResults.length>=2){
+      const logRets=sliced.map(cl=>{
+        const r=[];for(let i=1;i<cl.length;i++)r.push(Math.log(cl[i]/cl[i-1]));
+        return r;
+      });
+      const n=validResults.length;
+      let corrHtml=`<table style="width:100%;border-collapse:collapse;font-size:11px;font-family:'JetBrains Mono',monospace">
+        <thead><tr><th></th>${validResults.map(r=>`<th style="padding:5px 4px;color:${r.color};text-align:right">${r.tk}</th>`).join('')}</tr></thead><tbody>`;
+      for(let i=0;i<n;i++){
+        corrHtml+=`<tr><th style="padding:5px 4px;text-align:left;color:${validResults[i].color};font-size:12px">${validResults[i].tk}</th>`;
+        for(let j=0;j<n;j++){
+          if(i===j){
+            corrHtml+=`<td style="padding:5px 4px;text-align:right;color:var(--text3)">1.00</td>`;
+          }else{
+            const c=pearsonCorr(logRets[i],logRets[j]);
+            let col='var(--text)';
+            if(c!=null){
+              if(c>=0.8)col='var(--up)';
+              else if(c>=0.5)col='var(--accent)';
+              else if(c>=0)col='var(--text2)';
+              else col='var(--down)';
+            }
+            corrHtml+=`<td style="padding:5px 4px;text-align:right;color:${col};font-weight:600">${c!=null?c.toFixed(2):'—'}</td>`;
+          }
+        }
+        corrHtml+=`</tr>`;
+      }
+      corrHtml+=`</tbody></table>`;
+      $('cmp-corr').innerHTML=`
+        <div style="background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:10px">
+          <div style="font-size:11px;color:var(--text2);font-weight:600;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:8px">🔗 상관관계 (일간 로그수익률 기반)</div>
+          ${corrHtml}
+          <div style="font-size:9.5px;color:var(--text3);margin-top:6px">1.0 = 완전 동조 · 0 = 무관 · -1 = 반대 움직임. 포트폴리오 분산 시 낮은 상관관계가 좋음.</div>
+        </div>
+      `;
+    }
+
+    // 카드 (수익률 + 핵심 정보) — 간소화 (상세는 위 테이블)
+    $('cmp-cards').innerHTML=validResults.map((r,i)=>{
+      const m=metrics[i];
+      const name=getDisplayName(r.tk,r.d.meta?.shortName);
       return `<div class="cc">
         <h3 style="color:${r.color}">${r.tk}</h3>
+        <div style="font-size:10px;color:var(--text2);margin-top:-6px;margin-bottom:6px">${name!==r.tk?name:''}</div>
         <div class="cr"><span>현재가</span><span>${fu(r.d.cp)}</span></div>
-        <div class="cr"><span>1년 수익률</span><span class="${ret>=0?'up':'down'}">${fp(ret)}</span></div>
-        <div class="cr"><span>52주 최고</span><span>${fu(r.d.meta.fiftyTwoWeekHigh)}</span></div>
-        <div class="cr"><span>시가총액</span><span>${fk(r.d.meta.marketCap)}</span></div>
+        <div class="cr"><span>${rangeLbl} 수익률</span><span class="${m.ret>=0?'up':'down'}">${fp(m.ret)}</span></div>
+        <div class="cr"><span>변동성</span><span>${m.vol!=null?m.vol.toFixed(1)+'%':'—'}</span></div>
+        <div class="cr"><span>최대 낙폭</span><span class="down">${m.mdd.toFixed(1)}%</span></div>
       </div>`;
     }).join('');
     $('cmp-l').style.display='none';$('cmp-b').style.display='block';
@@ -9561,33 +9801,10 @@ ${p.label} 동안의 주요 뉴스 / 정책 / 실적 등 2~3개
 }
 async function fetchIdx(tk){
   try{
-    // 1d range로 전일 종가 + 등락 + 시간외 가격 가져오기
-    // 단, 1d/1m 응답에 marketState나 시간외가 없으면 5d로 폴백
-    let data=await tryFetch(`/api/stock?symbol=${encodeURIComponent(tk)}&range=1d&interval=1m`);
-    let meta=data?.chart?.result?.[0]?.meta;
+    // 1d range 1회 호출. 서버 측 stock.js가 v7/quote로 시간외/marketState 자동 보강.
+    const data=await tryFetch(`/api/stock?symbol=${encodeURIComponent(tk)}&range=1d&interval=1m`);
+    const meta=data?.chart?.result?.[0]?.meta;
     if(!meta)return null;
-    
-    // marketState나 시간외 필드가 누락된 경우 5d로 재시도
-    const needFallback=!meta.marketState||(!meta.postMarketPrice&&!meta.preMarketPrice);
-    if(needFallback){
-      try{
-        const data5=await tryFetch(`/api/stock?symbol=${encodeURIComponent(tk)}&range=5d&interval=5m`);
-        const meta5=data5?.chart?.result?.[0]?.meta;
-        if(meta5){
-          // 시간외 필드는 5d가 더 잘 가져옴
-          meta={...meta,
-            marketState:meta5.marketState||meta.marketState,
-            preMarketPrice:meta5.preMarketPrice||meta.preMarketPrice,
-            preMarketChange:meta5.preMarketChange||meta.preMarketChange,
-            preMarketChangePercent:meta5.preMarketChangePercent||meta.preMarketChangePercent,
-            postMarketPrice:meta5.postMarketPrice||meta.postMarketPrice,
-            postMarketChange:meta5.postMarketChange||meta.postMarketChange,
-            postMarketChangePercent:meta5.postMarketChangePercent||meta.postMarketChangePercent,
-          };
-        }
-      }catch(e){}
-    }
-    
     const price=meta.regularMarketPrice,pc=meta.chartPreviousClose;
     const ms=meta.marketState||'REGULAR';
     // 시간외 가격 (장 마감 후/시작 전)
@@ -11288,8 +11505,15 @@ function updateMarketStatus(){
   let shortLabel=prefer.label
     .replace(/^미국\s+/,'')
     .replace(/^한국\s+/,'한국 ');
-  if(prefer.label.includes('휴장'))shortLabel='장 마감';
-  if(prefer.label.includes('휴식'))shortLabel='휴식';
+  // Winter Edition: 상태별 이모지
+  if(prefer.label.includes('휴장'))shortLabel='☃️ 장 마감';
+  else if(prefer.label.includes('휴식'))shortLabel='⏸ 휴식';
+  else if(shortLabel==='데이마켓')shortLabel='🌙 데이마켓';
+  else if(shortLabel==='애프터장')shortLabel='🌙 애프터장';
+  else if(shortLabel==='프리장')shortLabel='☀️ 프리장';
+  else if(shortLabel==='정규장')shortLabel='🔔 정규장';
+  else if(shortLabel.startsWith('한국 정규'))shortLabel='🔔 '+shortLabel;
+  else if(shortLabel.startsWith('한국 동시'))shortLabel='⏳ '+shortLabel;
 
   // 상태 데이터를 전역에 저장 (모달에서 사용)
   window._marketStatus={us,kr,nyTotalMin,krTotalMin,krTimeStr,nyDow,krDow,prefer};
@@ -11677,6 +11901,8 @@ Promise.all([
 
 // 첫 로드: 홈 화면
 loadHome();
+// Winter Edition: 초기 홈 눈 활성화
+try{$('home-snow')?.classList.add('active');}catch(e){}
 
 // Splash 사라짐
 setTimeout(()=>{$('splash').classList.add('hide');setTimeout(()=>$('splash').remove(),700);},2200);
