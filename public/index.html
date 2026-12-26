@@ -4867,62 +4867,80 @@ async function loadMetrics(){
   }
 
   try{
-    const [ratios,keyMetrics]=await Promise.all([
+    // FMP 유료 티어 제약 — Finnhub metric도 병행 호출해서 폴백으로 사용
+    const [ratios,keyMetrics,finnhubMetric]=await Promise.all([
       tryFetch(`/api/fmp?symbol=${D.tk}&type=ratios`).catch(()=>null),
       tryFetch(`/api/fmp?symbol=${D.tk}&type=key_metrics`).catch(()=>null),
+      tryFetch(`/api/finnhub?symbol=${D.tk}&type=metric`).catch(()=>null),
     ]);
+    // Finnhub metric 응답 (Yahoo도 백업)
+    const fm=finnhubMetric?.metric||{};
+    // 값 해석 헬퍼 — FMP 우선, 없으면 Finnhub, 그래도 없으면 null
+    const pick=(fmpVal,fhVal)=>(fmpVal!=null&&!isNaN(fmpVal))?fmpVal:(fhVal!=null&&!isNaN(fhVal)?fhVal:null);
 
-    // 재무비율 (FMP stable 응답: priceToEarningsRatio 등)
-    if(Array.isArray(ratios)&&ratios[0]){
-      const r=ratios[0];
-      const ratioItems=[
-        ['PER',r.priceToEarningsRatio,2],
-        ['PBR',r.priceToBookRatio,2],
-        ['PSR',r.priceToSalesRatio,2],
-        ['PEG',r.priceToEarningsGrowthRatio,2],
-        ['배당수익률',r.dividendYieldPercentage!=null?r.dividendYieldPercentage:(r.dividendYield!=null?r.dividendYield*100:null),2,'%'],
-        ['ROE',r.returnOnEquity!=null?r.returnOnEquity*100:null,1,'%'],
-        ['ROA',r.returnOnAssets!=null?r.returnOnAssets*100:null,1,'%'],
-        ['부채/자본',r.debtToEquityRatio,2],
-        ['영업이익률',r.operatingProfitMargin!=null?r.operatingProfitMargin*100:null,1,'%'],
-        ['순이익률',r.netProfitMargin!=null?r.netProfitMargin*100:null,1,'%'],
-      ];
-      $('metrics-ratios').innerHTML=ratioItems.map(([l,v,d,s='']) =>{
+    // 재무비율 — FMP 우선, Finnhub 폴백
+    const r=(Array.isArray(ratios)&&ratios[0])?ratios[0]:{};
+    const ratioItems=[
+      ['PER',pick(r.priceToEarningsRatio,fm.peInclExtraTTM??fm.peNormalizedAnnual),2],
+      ['PBR',pick(r.priceToBookRatio,fm.pbAnnual),2],
+      ['PSR',pick(r.priceToSalesRatio,fm.psAnnual),2],
+      ['PEG',pick(r.priceToEarningsGrowthRatio,fm.pegTTM??fm.pegAnnual),2],
+      ['배당수익률',pick(
+        r.dividendYieldPercentage!=null?r.dividendYieldPercentage:(r.dividendYield!=null?r.dividendYield*100:null),
+        fm.dividendYieldIndicatedAnnual??fm.currentDividendYieldTTM
+      ),2,'%'],
+      ['ROE',pick(r.returnOnEquity!=null?r.returnOnEquity*100:null,fm.roeTTM??fm.roeRfy),1,'%'],
+      ['ROA',pick(r.returnOnAssets!=null?r.returnOnAssets*100:null,fm.roaTTM??fm.roaRfy),1,'%'],
+      ['부채/자본',pick(r.debtToEquityRatio,fm['totalDebt/totalEquityAnnual']??fm['longTermDebt/equityAnnual']),2],
+      ['영업이익률',pick(r.operatingProfitMargin!=null?r.operatingProfitMargin*100:null,fm.operatingMarginTTM),1,'%'],
+      ['순이익률',pick(r.netProfitMargin!=null?r.netProfitMargin*100:null,fm.netProfitMarginTTM),1,'%'],
+    ];
+    const filledCount=ratioItems.filter(([,v])=>v!=null).length;
+    if(filledCount===0){
+      $('metrics-ratios').innerHTML='<div class="ltxt" style="grid-column:1/-1">데이터 없음</div>';
+    }else{
+      $('metrics-ratios').innerHTML=ratioItems.map(([l,v,d,s=''])=>{
         const val=(v==null||isNaN(v))?'—':(typeof v==='number'?v.toFixed(d):v)+s;
         return `<div class="mc"><div class="mc-l">${l}</div><div class="mc-v">${val}</div></div>`;
       }).join('');
-    }else{
-      $('metrics-ratios').innerHTML='<div class="ltxt" style="grid-column:1/-1">데이터 없음</div>';
     }
 
-    // 핵심 지표 (FMP stable 응답: evToEBITDA 등)
-    if(Array.isArray(keyMetrics)&&keyMetrics[0]){
-      const k=keyMetrics[0];
-      const fmtBig=v=>{
-        if(v==null||isNaN(v))return '—';
-        const abs=Math.abs(v);
-        if(abs>=1e12)return '$'+(v/1e12).toFixed(2)+'T';
-        if(abs>=1e9)return '$'+(v/1e9).toFixed(2)+'B';
-        if(abs>=1e6)return '$'+(v/1e6).toFixed(1)+'M';
-        return '$'+v.toFixed(0);
-      };
-      const keyItems=[
-        ['시가총액',fmtBig(k.marketCap)],
-        ['기업가치',fmtBig(k.enterpriseValue)],
-        ['EV/EBITDA',k.evToEBITDA!=null?k.evToEBITDA.toFixed(1):'—'],
-        ['EV/매출',k.evToSales!=null?k.evToSales.toFixed(1):'—'],
-        ['ROIC',k.returnOnCapitalEmployed!=null?(k.returnOnCapitalEmployed*100).toFixed(1)+'%':'—'],
-        ['투입자본수익률',k.returnOnInvestedCapital!=null?(k.returnOnInvestedCapital*100).toFixed(1)+'%':'—'],
-        ['유동비율',k.currentRatio!=null?k.currentRatio.toFixed(2):'—'],
-        ['EPS 수익률',k.earningsYield!=null?(k.earningsYield*100).toFixed(2)+'%':'—'],
-        ['잉여현금수익률',k.freeCashFlowYield!=null?(k.freeCashFlowYield*100).toFixed(2)+'%':'—'],
-        ['세금부담',k.taxBurden!=null?(k.taxBurden*100).toFixed(1)+'%':'—'],
-      ];
+    // 핵심 지표 — FMP 우선, Finnhub 폴백 (FMP 유료 티어 제약 대응)
+    const k=(Array.isArray(keyMetrics)&&keyMetrics[0])?keyMetrics[0]:{};
+    const fmtBig=v=>{
+      if(v==null||isNaN(v))return '—';
+      const abs=Math.abs(v);
+      if(abs>=1e12)return '$'+(v/1e12).toFixed(2)+'T';
+      if(abs>=1e9)return '$'+(v/1e9).toFixed(2)+'B';
+      if(abs>=1e6)return '$'+(v/1e6).toFixed(1)+'M';
+      return '$'+v.toFixed(0);
+    };
+    const fmtPct=(v,d=2)=>v==null||isNaN(v)?'—':v.toFixed(d)+'%';
+    // Finnhub은 보통 marketCapitalization을 million 단위로 반환
+    const marketCapFh=fm.marketCapitalization!=null?fm.marketCapitalization*1e6:null;
+    const keyItems=[
+      ['시가총액',fmtBig(pick(k.marketCap,marketCapFh))],
+      ['기업가치',fmtBig(k.enterpriseValue)],
+      ['EV/EBITDA',pick(k.evToEBITDA,fm['currentEv/freeCashFlowTTM']??fm.evToEbitdaTTM)!=null?pick(k.evToEBITDA,fm.evToEbitdaTTM).toFixed(1):'—'],
+      ['EV/매출',k.evToSales!=null?k.evToSales.toFixed(1):'—'],
+      ['ROIC',fmtPct(pick(k.returnOnCapitalEmployed!=null?k.returnOnCapitalEmployed*100:null,fm.roicTTM??fm.roiTTM),1)],
+      ['영업이익률(TTM)',fmtPct(fm.operatingMarginTTM,1)],
+      ['총이익률(TTM)',fmtPct(fm.grossMarginTTM,1)],
+      ['유동비율',pick(k.currentRatio,fm.currentRatioAnnual??fm.currentRatioQuarterly)!=null?pick(k.currentRatio,fm.currentRatioAnnual??fm.currentRatioQuarterly).toFixed(2):'—'],
+      ['당좌비율',fm.quickRatioAnnual!=null?fm.quickRatioAnnual.toFixed(2):(fm.quickRatioQuarterly!=null?fm.quickRatioQuarterly.toFixed(2):'—')],
+      ['EPS 수익률',k.earningsYield!=null?(k.earningsYield*100).toFixed(2)+'%':'—'],
+      ['잉여현금수익률',k.freeCashFlowYield!=null?(k.freeCashFlowYield*100).toFixed(2)+'%':'—'],
+      ['베타',fm.beta!=null?fm.beta.toFixed(2):'—'],
+      ['52주 수익률',fm['52WeekPriceReturnDaily']!=null?fm['52WeekPriceReturnDaily'].toFixed(1)+'%':'—'],
+      ['매출 성장(TTM)',fm.revenueGrowthTTMYoy!=null?(fm.revenueGrowthTTMYoy>=0?'+':'')+fm.revenueGrowthTTMYoy.toFixed(1)+'%':'—'],
+    ];
+    const keyFilled=keyItems.filter(([,v])=>v!=='—').length;
+    if(keyFilled===0){
+      $('metrics-key').innerHTML='<div class="ltxt" style="grid-column:1/-1">데이터 없음</div>';
+    }else{
       $('metrics-key').innerHTML=keyItems.map(([l,v])=>
         `<div class="mc"><div class="mc-l">${l}</div><div class="mc-v">${v}</div></div>`
       ).join('');
-    }else{
-      $('metrics-key').innerHTML='<div class="ltxt" style="grid-column:1/-1">데이터 없음</div>';
     }
 
     // EPS/수익률 추이 차트 (ratios의 분기별 priceToEarningsRatio 활용)
