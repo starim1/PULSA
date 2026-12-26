@@ -13,14 +13,12 @@ const gnews = q => `https://news.google.com/rss/search?q=${encodeURIComponent(q)
 const FEEDS = [
   { src: '연합뉴스', lang: 'ko', url: 'https://www.yna.co.kr/rss/economy.xml' },
   { src: '연합뉴스', lang: 'ko', url: 'https://www.yna.co.kr/rss/market.xml' },
-  { src: '한국경제', lang: 'ko', url: 'https://www.hankyung.com/feed/finance' },
-  { src: '한국경제', lang: 'ko', url: 'https://www.hankyung.com/feed/economy' },
   { src: '매일경제', lang: 'ko', url: 'https://www.mk.co.kr/rss/50200011/' },
   { lang: 'ko', google: true, url: gnews('뉴욕증시 OR 나스닥 OR S&P500 when:1d') },
   { lang: 'ko', google: true, url: gnews('연준 금리 OR 국채금리 OR 환율 when:1d') },
   { lang: 'ko', google: true, url: gnews('엔비디아 OR 반도체 OR 테슬라 OR 애플 주가 when:1d') },
   { lang: 'ko', google: true, url: gnews('코스피 OR 삼성전자 OR SK하이닉스 when:1d') },
-  { lang: 'ko', google: true, url: gnews('국제유가 OR 금값 OR 비트코인 when:1d') },
+  { lang: 'ko', google: true, url: gnews('국제유가 OR WTI OR 금값 when:1d') },
   { src: 'CNBC', lang: 'en', url: 'https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=100003114' },
   { src: 'CNBC', lang: 'en', url: 'https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=15839069' },
   { src: 'CNBC', lang: 'en', url: 'https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=19854910' },
@@ -104,13 +102,30 @@ function cluster(items) {
   return groups.map(({ g, ...n }) => n);
 }
 
+// 주요 경제·종합 매체는 올리고, 확인 안 된 전망·자극적 제목은 내린다
+const TRUSTED = /연합뉴스|연합인포맥스|한국경제|매일경제|서울경제|이데일리|머니투데이|파이낸셜뉴스|아시아경제|헤럴드경제|조선비즈|조선일보|중앙일보|동아일보|한겨레|경향신문|뉴시스|뉴스1|전자신문|이투데이|비즈워치|KBS|MBC|SBS|YTN|JTBC|CNBC|MarketWatch|Reuters|로이터|Bloomberg|블룸버그|연준\(Fed\)|Investing\.com/i;
+const CRYPTO = /비트코인|이더리움|가상자산|암호화폐|코인|리플|\b(bitcoin|ether|crypto)\b/i;
+const HYPE = /[?？]\s*$|까\s*$|충격|경악|대박|기상천외|정말|떡상|몰빵|텐배거|You Should|Here'?s Why|Prediction:/i;
+
 const scoreOf = n => {
   const hours = (Date.now() - n.t) / HOUR;
-  return Math.min(n.others.length, 6) * 1.6 + (KEY.test(n.title) ? 3 : 0) + (n.cat === 'etc' ? -4 : 1) - hours * 0.22;
+  return Math.min(n.others.length, 6) * 1.6 + (KEY.test(n.title) ? 3 : 0) + (n.cat === 'etc' ? -4 : 1)
+    + (TRUSTED.test(n.src) ? 2.5 : -1.5) - (CRYPTO.test(n.title) ? 2 : 0) - (HYPE.test(n.title) ? 2 : 0) - hours * 0.2;
 };
 
+// 한 주제가 화면을 독차지하지 않도록: 5개마다 같은 주제는 2개까지
+function diversify(sorted) {
+  const rest = [...sorted], out = [];
+  while (rest.length) {
+    const recent = out.slice(-4).map(n => n.cat);
+    const i = rest.findIndex(n => recent.filter(c => c === n.cat).length < 2);
+    out.push(rest.splice(i < 0 ? 0 : i, 1)[0]);
+  }
+  return out;
+}
+
 async function buildFeed() {
-  const cached = await cacheGet('news:feed');
+  const cached = await cacheGet('news:feed2');
   if (cached && Date.now() - cached.at < 5 * MIN) return cached;
   const results = await Promise.allSettled(FEEDS.map(fetchFeed));
   const sources = FEEDS.map((f, i) => ({ src: f.google ? 'Google 뉴스' : f.src, n: results[i].value?.length ?? 0, err: results[i].reason?.message }));
@@ -119,9 +134,10 @@ async function buildFeed() {
   const items = cluster(raw).map(n => ({ ...n, cat: topicOf(n.title) }))
     .filter(n => n.cat !== 'etc' || n.others.length)   // 한 매체만 쓴, 주제를 알 수 없는 기사는 제외
     .map(n => ({ ...n, score: +scoreOf(n).toFixed(2) }))
-    .sort((a, b) => b.score - a.score).slice(0, 140);
-  const feed = { at: Date.now(), items, sources };
-  await cacheSet('news:feed', feed, 6 * 3600);
+    .sort((a, b) => b.score - a.score);
+  const mixed = diversify(items).slice(0, 140);
+  const feed = { at: Date.now(), items: mixed, sources };
+  await cacheSet('news:feed2', feed, 6 * 3600);
   return feed;
 }
 
@@ -226,13 +242,17 @@ async function symbolNews(req, res) {
   if (!ticker) return res.status(400).json({ error: 'ticker required' });
   const us = /^[A-Z]{1,5}$/.test(ticker);
   const from = new Date(Date.now() - 7 * 86400000).toISOString().slice(0, 10), to = new Date().toISOString().slice(0, 10);
-  const [ko, en] = await Promise.allSettled([
+  const finn = path => fetch(`https://finnhub.io/api/v1/${path}&token=${process.env.FINNHUB_API_KEY}`, { signal: AbortSignal.timeout(7000) }).then(r => r.ok ? r.json() : null);
+  const useEn = us && process.env.FINNHUB_API_KEY;
+  const [ko, en, prof] = await Promise.allSettled([
     fetchFeed({ lang: 'ko', google: true, url: gnews(`"${name || ticker}" 주가 when:7d`) }),
-    us && process.env.FINNHUB_API_KEY
-      ? fetch(`https://finnhub.io/api/v1/company-news?symbol=${ticker}&from=${from}&to=${to}&token=${process.env.FINNHUB_API_KEY}`, { signal: AbortSignal.timeout(7000) }).then(r => r.ok ? r.json() : [])
-      : [],
+    useEn ? finn(`company-news?symbol=${ticker}&from=${from}&to=${to}`) : null,
+    useEn ? finn(`stock/profile2?symbol=${ticker}`) : null,
   ]);
-  const enItems = (Array.isArray(en.value) ? en.value : []).slice(0, 25).filter(n => n.headline && /^https?:/.test(n.url || ''))
+  // Finnhub는 스쳐 언급된 기사도 주므로 제목에 회사명이나 티커가 있는 것만 쓴다
+  const word = String(prof.value?.name || '').split(/[\s,.]+/).find(w => w.length > 2 && !/^the$/i.test(w));
+  const about = new RegExp(`\\b(${[ticker, word].filter(Boolean).map(w => w.replace(/[^\p{L}\p{N}]/gu, '\\$&')).join('|')})\\b`, 'i');
+  const enItems = (Array.isArray(en.value) ? en.value : []).filter(n => n.headline && /^https?:/.test(n.url || '') && about.test(n.headline) && !HYPE.test(n.headline)).slice(0, 10)
     .map(n => ({ id: hash(n.headline), title: n.headline, url: n.url, src: n.source || 'Finnhub', t: n.datetime * 1000, lang: 'en', img: '' }));
   const items = cluster([...(ko.value || []), ...enItems]).map(n => ({ ...n, cat: topicOf(n.title), tk: ticker })).slice(0, 30);
   res.setHeader('Cache-Control', items.length ? 's-maxage=600, stale-while-revalidate=3600' : 's-maxage=60');
