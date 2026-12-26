@@ -135,6 +135,8 @@ export default async function handler(req, res){
       stocks,
     };
 
+    // 하루 한 번 바뀌는 자료
+    res.setHeader('Cache-Control', 's-maxage=3600, stale-while-revalidate=86400');
     CACHE_STOCKS = result;
     CACHE_DATE = today;
 

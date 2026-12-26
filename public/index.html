@@ -2835,12 +2835,12 @@ function quoteView(q){
   const chg=q.pc?q.p-q.pc:0,stale=Date.now()-q.t>Q_STALE,d=new Date(q.t);
   const hm=d.toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit',hour12:false});
   return{price:q.p,chgPct:q.pc?chg/q.pc*100:0,chg,regularPrice:q.p,regularPc:q.pc,marketState:'REGULAR',stale,
-    liveLabel:stale?`${localDateStr(d)===localDateStr(new Date())?'':`${d.getMonth()+1}/${d.getDate()} `}${hm} 기준`:''};
+    liveLabel:!stale?'':q.src==='ecb'||q.src==='krx'?`${d.getMonth()+1}/${d.getDate()} ${q.src==='ecb'?'고시':'종가'}`:`${localDateStr(d)===localDateStr(new Date())?'':`${d.getMonth()+1}/${d.getDate()} `}${hm} 기준`};
 }
-// 알림·자산용: 오래된 값으로 가격 알림이 울리지 않도록 최신값만 반환
-async function fetchQuote(tk){
+// freshOnly: 오래된 값으로 가격 알림이 울리지 않도록 최신값만 반환
+async function fetchQuote(tk,freshOnly=false){
   const q=await getQuote(tk);
-  return q&&Date.now()-q.t<Q_STALE?q.p:null;
+  return q&&(!freshOnly||Date.now()-q.t<Q_STALE)?q.p:null;
 }
 
 // ── Verdict ───────────────────────────────────────────
@@ -8651,7 +8651,7 @@ function renderAlerts(){
 async function checkAlerts(){
   if(!alerts.length)return;let changed=false;
   for(const tk of[...new Set(alerts.filter(a=>!a.triggered).map(a=>a.tk))]){
-    const price=await fetchQuote(tk);if(!price)continue;
+    const price=await fetchQuote(tk,true);if(!price)continue;
     alerts.filter(a=>a.tk===tk&&!a.triggered).forEach(a=>{
       const hit=(a.type==='above'&&price>=a.val)||(a.type==='below'&&price<=a.val);
       if(hit){
@@ -8965,7 +8965,7 @@ async function checkAutoAlerts(){
   const tickers=[...new Set([...watchlist.map(w=>w.tk),...portfolio.map(p=>p.tk)])];
   for(const tk of tickers){
     try{
-      const price=await fetchQuote(tk);
+      const price=await fetchQuote(tk,true);
       if(!price)continue;
       const base=WATCH_DAILY_BASE[tk];
       // 새 날짜면 베이스 갱신
@@ -9693,7 +9693,7 @@ function checkBreakingNewsAlert(newsArr){
 
 function paintIdxCard(card,tk,d,fmt){
   if(!d)return;
-  card.querySelector('.idx-price').innerHTML=fmt(d.price)+(d.liveLabel?` <span style="font-size:10px;color:var(--text2);font-weight:500">${d.liveLabel}</span>`:'');
+  card.querySelector('.idx-price').innerHTML=fmt(d.price)+(d.liveLabel?` <span style="font-size:10px;color:var(--text2);font-weight:500;white-space:nowrap">${d.liveLabel}</span>`:'');
   const chg=card.querySelector('.idx-chg');chg.textContent=fp(d.chgPct);chg.className='idx-chg '+(d.chgPct>=0?'up':'down');
 }
 // 저장된 값을 먼저 그리고 새 값이 오면 바꾼다 (갱신할 때마다 '—'로 깜빡이지 않도록)

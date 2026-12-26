@@ -8,7 +8,8 @@
 //   지수·금       : Yahoo → FMP (하루 250회 한도라 간격 제한)
 //   코인          : Coinbase → Yahoo
 //   환율          : Yahoo → Frankfurter (유럽중앙은행 일별 고시)
-//   WTI·한국 종목 : Yahoo → 마지막 정상값
+//   한국 종목     : Yahoo → KRX 종가
+//   WTI           : Yahoo → 마지막 정상값
 import { getCache } from '@vercel/functions';
 
 const HEADERS = {
@@ -96,6 +97,7 @@ async function batchQuotes(symbols, res) {
       if (q) put(s, q.price, q.previousClose, 'fmp');
     }),
     fillFx(need(isFx), put, saved),
+    fillKrx(need(s => /^\d{6}\.K[SQ]$/.test(s)), put, saved),
   ]);
 
   await Promise.all(Object.entries(got).map(([s, q]) => cacheSet('q:' + s, q, 14 * 86400)));
@@ -118,10 +120,27 @@ async function fillFx(list, put, saved) {
     const { data } = await getJson(`https://api.frankfurter.dev/v1/${from}..?base=${base}&symbols=${quote}`, HEADERS);
     const days = Object.keys(data?.rates || {}).sort();
     if (days.length < 2) return;
-    const t = Date.parse(days.at(-1) + 'T15:00:00Z');
+    const t = Date.parse(days.at(-1) + 'T14:00:00Z');
     if (saved[s] && saved[s].t > t) return;   // 더 최근에 받아 둔 시장 환율이 있으면 유지
     put(s, data.rates[days.at(-1)][quote], data.rates[days.at(-2)][quote], 'ecb', t);
   }));
+}
+
+// 한국 종목: 자체 KRX API의 최근 영업일 종가 (ETF는 KRX 종목 목록에 없어 제외됨)
+async function fillKrx(list, put, saved) {
+  const host = process.env.VERCEL_PROJECT_PRODUCTION_URL;
+  if (!list.length || !host) return;
+  let data = null;
+  try {
+    const r = await fetch(`https://${host}/api/krx-stocks`, { signal: AbortSignal.timeout(9000) });
+    if (r.ok) data = await r.json();
+  } catch {}
+  if (!data?.stocks || !data.basDd) return;
+  const t = Date.parse(data.basDd.replace(/(\d{4})(\d{2})(\d{2})/, '$1-$2-$3') + 'T15:30:00+09:00');
+  for (const s of list) {
+    const k = data.stocks[s.slice(0, 6)];
+    if (k?.price && !(saved[s] && saved[s].t > t)) put(s, k.price, k.price - (k.change || 0), 'krx', t);
+  }
 }
 
 function marketClosedInfo(now = Date.now()) {
