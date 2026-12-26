@@ -5119,6 +5119,48 @@ function drawBT(){
   $('tlog').innerHTML=trades.length===0?'<div class="empty" style="padding:14px">이 기간 내 매매 신호가 없었습니다.</div>':trades.slice(-8).map(t=>`<div class="trow"><span class="${t.t==='매수'?'up':'down'}">${t.t}</span><span>${t.d}</span><span>$${t.p.toFixed(2)}</span><span>${t.pnl!=null?(t.pnl>=0?'<span class="up">+$':'<span class="down">-$')+Math.abs(t.pnl).toFixed(0)+(t.pct!=null?` (${t.pct>=0?'+':''}${t.pct.toFixed(1)}%)`:'')+'</span>':'—'}</span></div>`).join('');
 }
 
+// 간단하고 안전한 Markdown → HTML 렌더링 (AI 응답용)
+function renderMarkdown(text){
+  if(!text)return '';
+  // 1) HTML escape
+  let h=text.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  // 2) Code fences (unlikely in our prompts but safe)
+  h=h.replace(/```([\s\S]*?)```/g,(_,c)=>`<pre style="background:var(--bg3);padding:10px;border-radius:6px;overflow-x:auto;font-size:11px;font-family:'JetBrains Mono',monospace">${c.trim()}</pre>`);
+  // 3) Headings
+  h=h.replace(/^###\s+(.+)$/gm,'<h4 style="font-size:14px;color:var(--accent);margin:14px 0 6px;font-weight:700">$1</h4>');
+  h=h.replace(/^##\s+(.+)$/gm,'<h3 style="font-size:16px;color:var(--text);margin:18px 0 8px;font-weight:700;border-bottom:1px solid var(--border);padding-bottom:4px">$1</h3>');
+  h=h.replace(/^#\s+(.+)$/gm,'<h2 style="font-size:18px;color:var(--text);margin:20px 0 10px;font-weight:800">$1</h2>');
+  // 4) Bold / Italic / Inline code
+  h=h.replace(/\*\*([^\*]+)\*\*/g,'<strong style="color:var(--text);font-weight:700">$1</strong>');
+  h=h.replace(/\*([^\*]+)\*/g,'<em>$1</em>');
+  h=h.replace(/`([^`]+)`/g,'<code style="background:var(--bg3);padding:1px 6px;border-radius:4px;font-size:0.92em;font-family:JetBrains Mono,monospace;color:var(--accent)">$1</code>');
+  // 5) Links [text](url)
+  h=h.replace(/\[([^\]]+)\]\((https?:[^)]+)\)/g,'<a href="$2" target="_blank" rel="noopener" style="color:var(--accent);text-decoration:underline">$1</a>');
+  // 6) Up/Down/sign emphasis — % change and $ prices
+  h=h.replace(/([\+\-]\d+\.?\d*%)/g,(m)=>`<span class="${m.startsWith('+')?'up':'down'}" style="font-weight:600">${m}</span>`);
+  // 7) Lists (unordered)
+  h=h.replace(/(?:^|\n)((?:[\-\*•]\s+.+(?:\n|$))+)/g,(block)=>{
+    const items=block.trim().split(/\n/).map(l=>l.replace(/^[\-\*•]\s+/,''))
+      .map(li=>`<li style="margin:3px 0">${li}</li>`).join('');
+    return `\n<ul style="padding-left:18px;margin:6px 0;line-height:1.7">${items}</ul>`;
+  });
+  // 8) Numbered lists (1. ... 2. ...)
+  h=h.replace(/(?:^|\n)((?:\d+\.\s+.+(?:\n|$))+)/g,(block)=>{
+    const items=block.trim().split(/\n/).map(l=>l.replace(/^\d+\.\s+/,''))
+      .map(li=>`<li style="margin:3px 0">${li}</li>`).join('');
+    return `\n<ol style="padding-left:20px;margin:6px 0;line-height:1.7">${items}</ol>`;
+  });
+  // 9) Paragraphs — double newline = new paragraph
+  h=h.split(/\n{2,}/).map(block=>{
+    const t=block.trim();
+    if(!t)return '';
+    // Skip if already block-level
+    if(/^<(h\d|ul|ol|pre|blockquote|div)/i.test(t))return t;
+    return `<p style="margin:8px 0;line-height:1.7">${t.replace(/\n/g,'<br>')}</p>`;
+  }).join('\n');
+  return h;
+}
+
 async function doAI(){
   const d=D;if(!d)return;
   $('aio').style.display='none';$('ail').style.display='block';$('aib').disabled=true;
@@ -5127,35 +5169,81 @@ async function doAI(){
   const targetText=tt?.price_target_average?`목표가 평균: $${tt.price_target_average} (최저 $${tt.price_target_low}, 최고 $${tt.price_target_high})`:'';
   const sectorText=d.finProfile?.finnhubIndustry?`섹터/산업: ${d.finProfile.finnhubIndustry}`:'';
   const longName=d.finProfile?.name||'';
-  const prompt=`당신은 전문 주식 애널리스트입니다. ${d.tk}${longName?` (${longName})`:''}를 분석해주세요.
+  // 추가 재무 컨텍스트 (있으면)
+  const peText=d.finMetric?.metric?.peInclExtraTTM?`PER(TTM): ${d.finMetric.metric.peInclExtraTTM.toFixed(1)}`:'';
+  const roeText=d.finMetric?.metric?.roeTTM?`ROE: ${d.finMetric.metric.roeTTM.toFixed(1)}%`:'';
+  const revText=d.finMetric?.metric?.revenueGrowthTTMYoy!=null?`매출성장(YoY): ${d.finMetric.metric.revenueGrowthTTMYoy>=0?'+':''}${d.finMetric.metric.revenueGrowthTTMYoy.toFixed(1)}%`:'';
+  const betaText=d.finMetric?.metric?.beta?`베타: ${d.finMetric.metric.beta.toFixed(2)}`:'';
 
-${sectorText}
-현재가: $${d.cp} | 전일대비: ${fp(d.dcp)} | 시가총액: ${fk(d.meta.marketCap)}
-52주: $${f2(d.meta.fiftyTwoWeekLow)} - $${f2(d.meta.fiftyTwoWeekHigh)}
+  const prompt=`당신은 상위 투자은행의 수석 주식 애널리스트입니다. ${d.tk}${longName?` (${longName})`:''}에 대한 고품질 투자 리포트를 작성하세요.
 
-기술적 지표:
+## 종목 스냅샷
+- **현재가**: $${d.cp} (${fp(d.dcp)}), 시가총액 ${fk(d.meta.marketCap)}, 52주 $${f2(d.meta.fiftyTwoWeekLow)}~$${f2(d.meta.fiftyTwoWeekHigh)}
+- **섹터**: ${d.finProfile?.finnhubIndustry||'—'}
+- **밸류에이션**: ${peText||'PER 데이터 없음'} ${roeText?' · '+roeText:''} ${revText?' · '+revText:''} ${betaText?' · '+betaText:''}
+
+## 기술적 지표
 - RSI(14): ${d.lr?.toFixed(1)} (${d.lr>70?'과매수':d.lr<30?'과매도':'중립'})
-- MACD: ${d.lm>d.ls?'상승':'하락'}
-- SMA: 20일 $${f2(d.s20[d.s20.length-1])}, 50일 $${f2(d.s50[d.s50.length-1])}
+- MACD 신호: ${d.lm>d.ls?'골든크로스 유지 (상승)':'데드크로스 (하락)'}
+- 이동평균: SMA20 $${f2(d.s20[d.s20.length-1])} / SMA50 $${f2(d.s50[d.s50.length-1])}
+- 자체 종합 신호: **${d.verdict.text}** (점수 ${d.verdict.score}/10)
 
-${recText}
-${targetText}
+## 애널리스트 컨센서스
+${recText||'—'}
+${targetText||'—'}
 
-자체 종합 신호: ${d.verdict.text} (점수 ${d.verdict.score}/10)
+---
 
-최신 뉴스 검색 후 한국어로:
-1. 📊 종합 투자 의견 (매수/매도/관망 + 신뢰도)
-2. 📈 기술적 분석 요약
-3. 📰 최신 뉴스 및 주요 이슈
-4. 🎯 단기 전망 및 매수/매도 타점
-5. ⚠️ 주요 리스크`;
+위 정보 + **최신 뉴스/공시 검색**을 바탕으로 아래 양식을 **정확히 지켜** 한국어로 작성하세요.
+Markdown 사용 (## 섹션, **강조**, - 리스트, \`가격\`).
+
+## 📊 종합 투자 의견
+- **포지션**: 매수 / 비중확대 / 중립 / 비중축소 / 매도 중 하나
+- **신뢰도**: 상 / 중 / 하
+- 2~3문장 핵심 요약 (왜 이 포지션인가)
+
+## 🎯 가격 타점
+- **매수 적정가**: $XXX (이유)
+- **익절가 1차/2차**: $XXX / $XXX
+- **손절가**: $XXX (리스크 관리)
+- **12개월 목표가**: $XXX (현재가 대비 +/-%)
+
+## 💰 밸류에이션 평가
+- 섹터 평균 대비 저평가/적정/고평가 판단
+- PER, PBR, 매출 성장률 등 핵심 지표 해석
+- 유사 경쟁사와 간단 비교
+
+## 📰 최신 핵심 뉴스 & 캐털리스트
+- 최근 1~2주 주가에 영향 준 뉴스 2~3개 (날짜 포함)
+- 단기 캐털리스트 (실적, 신제품, 규제 등)
+- 중장기 테마 연결성
+
+## ⚠️ 리스크 요인
+- 실적 리스크
+- 산업/경쟁 리스크
+- 매크로/규제 리스크
+- 기술적 리스크 (저항선 등)
+
+## 🧭 결론
+- 향후 1개월 전망
+- **투자자 유형별 조언**: 단기 트레이더 / 중기 포지션 / 장기 투자자
+
+작성 시 반드시:
+1. 날짜·수치는 가장 최신 것으로 (검색 활용)
+2. 추측 시 "전망", "예상"으로 명시
+3. 간결·명확·실행 가능하게`;
   try{
-    const res=await fetch('/api/ai',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages:[{role:'user',content:prompt}]})});
+    const res=await fetch('/api/ai',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt,mode:'full',search:true,thinking:true})});
     const data=await res.json();
-    if(!res.ok||data.error){$('aio').textContent='⚠️ '+JSON.stringify(data,null,2);}
-    else{const txt=data.content.filter(b=>b.type==='text').map(b=>b.text).join('\n');$('aio').textContent=txt||'결과 없음';}
+    if(!res.ok||data.error){
+      $('aio').innerHTML=`<div style="color:var(--down);padding:12px;background:rgba(255,77,109,0.08);border-radius:8px;font-size:12px">⚠️ ${data?.error||'AI 응답 실패'}${data?.attempts?'<br><details style="margin-top:6px"><summary style="cursor:pointer;color:var(--text3)">상세</summary><pre style="font-size:10px;margin-top:6px">'+JSON.stringify(data.attempts,null,2)+'</pre></details>':''}</div>`;
+    }else{
+      const txt=data.content?.filter(b=>b.type==='text').map(b=>b.text).join('\n')||data.text||'결과 없음';
+      const providerBadge=data.provider?`<div style="font-size:9.5px;color:var(--text3);margin-bottom:10px;text-align:right">by ${data.provider==='claude'?'🧠 Claude':'✨ Gemini'} · ${data.model||''}</div>`:'';
+      $('aio').innerHTML=providerBadge+renderMarkdown(txt);
+    }
     $('aio').style.display='block';
-  }catch(e){$('aio').textContent='⚠️ '+e.message;$('aio').style.display='block';}
+  }catch(e){$('aio').innerHTML=`<div style="color:var(--down)">⚠️ ${e.message}</div>`;$('aio').style.display='block';}
   $('ail').style.display='none';$('aib').disabled=false;
 }
 
